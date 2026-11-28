@@ -90,7 +90,7 @@ function Form({ day, onClose, existing, snapshot, medMin }: { day: string; onClo
                 <div className="scan-list ev-list">
                   {list.map((s) => (
                     <button key={s.id} role="checkbox" aria-checked={s.taken} className={s.taken ? "on" : ""} onClick={() => toggle(s.id)}>
-                      <span className="ev-tick" aria-hidden="true">{s.taken ? "✓" : ""}</span>
+                      <span className="ev-tick" aria-hidden="true">{s.taken && <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}</span>
                       <span><strong>{s.name}</strong>{s.dose && <span className="muted small"> · {s.dose}</span>}</span>
                     </button>
                   ))}
