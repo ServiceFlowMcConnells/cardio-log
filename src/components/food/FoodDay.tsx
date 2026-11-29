@@ -286,7 +286,7 @@ export default function FoodDay({ nutri, day, setDay, setNutri, onAdd, onTargets
                 {sel.size > 0 && swiped !== e.id && <button className="sel-btn" aria-label={sel.has(e.id) ? "Deselect" : "Select"} onClick={() => toggle([e.id])}><Check on={sel.has(e.id)} /></button>}
               </div>
   );
-  // One hour as its own row: used while moving foods (each hour gets its ▶) and for an opened gap
+  // One hour as its own row: empty hours, and every hour while moving foods (each hour gets its ▶)
   const hourRow = (h: number) => {
     const t = hourTime(h);
     const list = byHour.get(h) ?? [];
@@ -317,9 +317,8 @@ export default function FoodDay({ nutri, day, setDay, setNutri, onAdd, onTargets
   };
 
 
-  // The day as meal cards, with runs of empty hours folded into one row and a line at the current hour
+  // The day as meal cards, every empty hour as its own row with its time on the right, and a line at the current hour
   const nowH = new Date().getHours();
-  const [openGaps, setOpenGaps] = useState<Set<number>>(new Set());
   const mealCard = (h: number) => {
     const t = hourTime(h);
     const list = byHour.get(h) ?? [];
@@ -339,24 +338,9 @@ export default function FoodDay({ nutri, day, setDay, setNutri, onAdd, onTargets
   if (sel.size > 0) {
     for (let h = first; h <= last; h++) rows.push(hourRow(h));
   } else {
-    let run: number[] = [];
-    const flush = () => {
-      if (!run.length) return;
-      const a = run[0], b = run[run.length - 1];
-      if (openGaps.has(a)) for (const h of run) rows.push(hourRow(h));
-      else rows.push(
-        <button key={`gap-${a}`} className="gap-row" onClick={() => (a === b ? onAdd(hourTime(a)) : setOpenGaps((g) => new Set(g).add(a)))} aria-label={a === b ? `Log food at ${hourTime(a)}` : `Nothing logged ${hourTime(a)} to ${hourTime(b)}. Show the hours`}>
-          <span className="num gap-time">{a === b ? hourTime(a) : `${hourTime(a)}–${hourTime(b)}`}</span>
-          <span className="small muted">Nothing logged</span>
-          <span className="gap-plus" aria-hidden="true">+</span>
-        </button>,
-      );
-      run = [];
-    };
     for (let h = first; h <= last; h++) {
       const has = (byHour.get(h) ?? []).length > 0;
       if (isToday && h === nowH && !has) {
-        flush();
         rows.push(
           <button key="now" className="now-line" ref={(el) => { nowRow.current = el; }} onClick={() => onAdd(hourTime(h))} aria-label={`Now, ${hourTime(h)}. Log food now`}>
             <span className="num">{hourTime(h)} · now</span><i aria-hidden="true" /><span className="small">+ Log</span>
@@ -364,9 +348,8 @@ export default function FoodDay({ nutri, day, setDay, setNutri, onAdd, onTargets
         );
         continue;
       }
-      if (has) { flush(); rows.push(mealCard(h)); } else run.push(h);
+      rows.push(has ? mealCard(h) : hourRow(h));
     }
-    flush();
   }
 
   // Swipe left or right on the empty parts of the log to go forward or back a day (foods have their own swipe)
@@ -438,7 +421,7 @@ export default function FoodDay({ nutri, day, setDay, setNutri, onAdd, onTargets
           {entries.length > 0 && sel.size === 0 && (
             <div className="food-help">
               <button className="note-why" aria-expanded={help} onClick={() => setHelp((h) => !h)}>{help ? "Hide tips" : "?"}</button>
-              {help && <p className="muted small">Tap foods to select them: copy, move, remove or make a recipe. The pencil edits one; swipe left to delete. Tap an empty stretch to pick an hour to log at.</p>}
+              {help && <p className="muted small">Tap foods to select them: copy, move, remove or make a recipe. The pencil edits one; swipe left to delete. Tap an hour to log food at that time.</p>}
             </div>
           )}
           <div className={`timeline${sel.size > 0 ? "" : " cards"}`}>{rows}</div>
