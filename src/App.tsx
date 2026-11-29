@@ -60,6 +60,8 @@ import TargetsEditor from "./components/food/TargetsEditor";
 import WeightView from "./components/food/Weight";
 import NutritionTrends from "./components/food/NutritionTrends";
 import Supplements from "./components/Supplements";
+import { dayStack, useEvenings } from "./lib/evening";
+import { useSupplementItems } from "./lib/supplements";
 import DeskTrain from "./components/desk/DeskTrain";
 
 export type View =
@@ -107,6 +109,8 @@ export interface AppData {
 }
 
 export default function App() {
+  const suppItems = useSupplementItems();
+  const evenings = useEvenings();
   const [auth, setAuth] = useState<AuthSession | null | undefined>(undefined);
   // Deload weeks: the coach, trends and charts read them; re-render when they change
   useDeloads();
@@ -566,6 +570,12 @@ export default function App() {
   const draft = readWorkoutDraft();
   const up = draft ? null : nextUp(data);
   const logFood = (start?: "scan" | "quick") => { setFoodDay(todayYmd()); stack.current = []; setView({ k: "food-add", start }); setTab("food"); };
+  const suppToday = () => {
+    if (!suppItems || !evenings) return undefined;
+    const d = todayYmd();
+    const s = dayStack(d, suppItems, evenings.find((e) => e.day === d));
+    return s.length ? `${s.filter((x) => x.taken).length} of ${s.length} today` : undefined;
+  };
   const quick = [
     {
       title: "Training",
@@ -582,6 +592,7 @@ export default function App() {
       title: "Food and body",
       items: [
         { key: "food", label: "Log food", icon: ShortcutIcons.food, onClick: () => logFood() },
+        { key: "supplements", label: "Supplements", sub: suppToday(), icon: ShortcutIcons.supplements, onClick: () => go({ k: "supplements" }) },
         { key: "barcode", label: "Barcode", icon: ShortcutIcons.barcode, onClick: () => logFood("scan") },
         { key: "quick", label: "Quick add", icon: ShortcutIcons.quick, onClick: () => logFood("quick") },
         { key: "weight", label: "Weigh in", icon: ShortcutIcons.weight, onClick: () => setWeighIn(true) },
@@ -593,7 +604,6 @@ export default function App() {
     { key: "plan", label: "Plan my week", icon: ShortcutIcons.plan, onClick: () => go({ k: "plan" }) },
     { key: "trends", label: "Nutrition trends", icon: ShortcutIcons.trends, onClick: () => { setTab("food"); go({ k: "nutrition" }); } },
     { key: "library", label: "Exercise library", icon: ShortcutIcons.library, onClick: () => home("exercises") },
-    { key: "supplements", label: "Supplements", icon: ShortcutIcons.supplements, onClick: () => go({ k: "supplements" }) },
   ];
 
   return (

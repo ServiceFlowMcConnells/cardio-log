@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { dayStack, saveTicks, useEvenings, type StackEntry } from "../lib/evening";
+import { todayYmd } from "../lib/nutrition";
 import type { SlotId, SupplementItem } from "../lib/supplements";
 import { EVIDENCE_LABEL, SLOTS, activeItems, currentSlot, moveSupplementItem, retireSupplementItem, saveSupplementItem, useSupplementItems } from "../lib/supplements";
 
@@ -13,6 +15,23 @@ export default function Supplements({ onBack }: { onBack: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const items = all ? activeItems(all) : [];
+  // Today's ticks live on today's evening check-in, so ticking here and at night is the same thing
+  const evenings = useEvenings();
+  const today = todayYmd();
+  const stack: StackEntry[] = all && evenings ? dayStack(today, all, evenings.find((e) => e.day === today)) : [];
+  const taken = new Set(stack.filter((s) => s.taken).map((s) => s.id));
+  const tickable = all != null && evenings != null && !editing;
+  const write = (next: StackEntry[]) => saveTicks(today, next).catch(() => setError("Couldn't save that tick. Check your connection and try again."));
+  const tick = (id: string) => write(stack.map((s) => (s.id === id ? { ...s, taken: !s.taken } : s)));
+  const tickSlot = (slot: string, v: boolean) => write(stack.map((s) => (s.slot === slot ? { ...s, taken: v } : s)));
+  const nowRef = useRef<HTMLElement | null>(null);
+  const scrolled = useRef(false);
+  useEffect(() => {
+    if (scrolled.current || !tickable || !nowRef.current) return;
+    scrolled.current = true;
+    const r = nowRef.current.getBoundingClientRect();
+    if (r.top > window.innerHeight * 0.6) nowRef.current.scrollIntoView({ block: "start", behavior: "smooth" });
+  }, [tickable]);
   const run = async (fn: () => Promise<void>) => {
     setBusy(true); setError(null);
     try { await fn(); } catch (e) { setError(e instanceof Error ? e.message : "Couldn't save that."); }
@@ -32,6 +51,13 @@ export default function Supplements({ onBack }: { onBack: () => void }) {
         </div>
       </div>
       {error && <p className="error">{error}</p>}
+      {tickable && stack.length > 0 && (
+        <div className="supp-today" role="status">
+          <div className="supp-today-top"><span className="kicker">Today</span><strong className="num">{taken.size} of {stack.length}</strong></div>
+          <div className="supp-bar" aria-hidden="true"><i style={{ width: `${Math.round((taken.size / stack.length) * 100)}%` }} /></div>
+          <span className="small muted">Ticks here carry into tonight's check-in.</span>
+        </div>
+      )}
       {editing ? (
         <p className="small muted supp-legend">Removing an item takes it off your list and future check-ins. Past check-ins keep it as it was.</p>
       ) : (
@@ -44,10 +70,11 @@ export default function Supplements({ onBack }: { onBack: () => void }) {
         const list = items.filter((i) => i.slot === slot.id);
         if (!editing && !list.length) return null;
         return (
-          <section key={slot.id} className={`panel supp-slot${slot.id === now && !editing ? " now" : ""}`} aria-label={slot.title}>
+          <section key={slot.id} ref={slot.id === now ? (el) => { nowRef.current = el; } : undefined} className={`panel supp-slot${slot.id === now && !editing ? " now" : ""}`} aria-label={slot.title}>
             <div className="supp-head">
               <h2>{slot.title}</h2>
               {slot.id === now && !editing && <span className="chip supp-now">Now</span>}
+              {tickable && list.length > 0 && (() => { const allOn = list.every((s) => taken.has(s.id)); return <button className="link small supp-all" onClick={() => tickSlot(slot.id, !allOn)}>{allOn ? "Clear" : "All"}</button>; })()}
             </div>
             {slot.when && <p className="small muted supp-when">{slot.when}</p>}
             <ul className="supp-list">
@@ -58,6 +85,11 @@ export default function Supplements({ onBack }: { onBack: () => void }) {
                   ) : (
                     <>
                       <div className="supp-row">
+                        {tickable && (
+                          <button className={`supp-tick${taken.has(s.id) ? " on" : ""}`} role="checkbox" aria-checked={taken.has(s.id)} aria-label={`Taken ${s.name}`} onClick={() => tick(s.id)}>
+                            {taken.has(s.id) && <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>}
+                          </button>
+                        )}
                         <span className="supp-name">{s.name}{s.dose && <span className="muted supp-dose"> · {s.dose}</span>}</span>
                         {!editing && s.evidence && <span className={`chip ev-${s.evidence}`}>{EVIDENCE_LABEL[s.evidence]}</span>}
                         {editing && (

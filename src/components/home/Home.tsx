@@ -21,7 +21,7 @@ import { todayYmd, addDays as addYmd } from "../../lib/nutrition";
 import { useDesktop } from "../../lib/desktop";
 import Chevrons from "../Chevrons";
 import { MODE_TEXT, isSickDay, sickRestDay, todayMode } from "../../lib/illness";
-import { fullStack, showEveningCard, useEvenings } from "../../lib/evening";
+import { fullStack, isCompleted, showEveningCard, useEvenings } from "../../lib/evening";
 
 export interface HeroSession { template: Template; date: string; label: string; sub: string | null }
 
@@ -217,7 +217,7 @@ export default function Home({ data, onPreview, onPlan, goSettings, onScan, onSt
               <span className="small muted">Pick your training days and the coach fills them in.</span>
             </button>
           )}
-          {showEveningCard(now) && <EveningCard done={evenings?.find((e) => e.day === today) ?? null} onOpen={onEvening} />}
+          {showEveningCard(now) && <EveningCard done={evenings?.find((e) => e.day === today && isCompleted(e)) ?? null} onOpen={onEvening} />}
           {desktop && side}
         </div>
 

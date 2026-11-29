@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { useBackHandler } from "../lib/backNav";
 import { Rating } from "./ReadinessScan";
-import { SLOTS, activeItems, useSupplementItems } from "../lib/supplements";
-import { saveEvening, snapshotOf, useEvenings, type EveningCheckin as Evening, type StackEntry } from "../lib/evening";
+import { SLOTS, useSupplementItems } from "../lib/supplements";
+import { dayStack, isCompleted, saveEvening, saveTicks, useEvenings, type EveningCheckin as Evening, type StackEntry } from "../lib/evening";
 import { addMeditation, minutesByDay, useMeditation } from "../lib/meditation";
 import { todayYmd } from "../lib/nutrition";
 
@@ -15,14 +15,16 @@ export default function EveningCheckin({ day, onClose }: { day: string; onClose:
   const items = useSupplementItems();
   const evenings = useEvenings();
   const med = useMeditation();
-  const existing = evenings?.find((e) => e.day === day) ?? null;
+  const row = evenings?.find((e) => e.day === day) ?? null;
+  const existing = isCompleted(row) ? row : null;
   const ready = items != null && evenings != null;
   if (!ready) return <p className="muted small" style={{ padding: 16 }}>Loading…</p>;
-  return <Form key={existing?.id ?? "new"} day={day} onClose={onClose} existing={existing} snapshot={existing ? existing.stack : snapshotOf(activeItems(items))} medMin={med ? minutesByDay(med).get(day) ?? 0 : 0} />;
+  return <Form key={day} day={day} onClose={onClose} existing={existing} snapshot={dayStack(day, items, row)} dayTicked={row && !existing ? row.stack.filter((s) => s.taken).length : 0} medMin={med ? minutesByDay(med).get(day) ?? 0 : 0} />;
 }
 
-function Form({ day, onClose, existing, snapshot, medMin }: { day: string; onClose: () => void; existing: Evening | null; snapshot: StackEntry[]; medMin: number }) {
+function Form({ day, onClose, existing, snapshot, dayTicked, medMin }: { day: string; onClose: () => void; existing: Evening | null; snapshot: StackEntry[]; dayTicked: number; medMin: number }) {
   const [stack, setStack] = useState<StackEntry[]>(snapshot);
+  const [dayTicked0] = useState(dayTicked);
   const [stress, setStress] = useState<number | null>(existing?.stress ?? null);
   const [rating, setRating] = useState<number | null>(existing?.day_rating ?? null);
   const [screens, setScreens] = useState<boolean | null>(existing?.screens_before_bed ?? null);
@@ -33,8 +35,10 @@ function Form({ day, onClose, existing, snapshot, medMin }: { day: string; onClo
   const [error, setError] = useState<string | null>(null);
   const isToday = day === todayYmd();
   const label = isToday ? "Tonight" : new Date(`${day}T12:00:00`).toLocaleDateString("en-IE", { weekday: "long", day: "numeric", month: "long" });
-  const toggle = (id: string) => setStack((s) => s.map((x) => (x.id === id ? { ...x, taken: !x.taken } : x)));
-  const setSlot = (slot: string, v: boolean) => setStack((s) => s.map((x) => (x.slot === slot ? { ...x, taken: v } : x)));
+  // Ticks save as you go, so the Supplements page shows the same thing
+  const write = (next: StackEntry[]) => { setStack(next); saveTicks(day, next).catch(() => setError("Couldn't save that tick. It'll be saved with the check-in.")); };
+  const toggle = (id: string) => write(stack.map((x) => (x.id === id ? { ...x, taken: !x.taken } : x)));
+  const setSlot = (slot: string, v: boolean) => write(stack.map((x) => (x.slot === slot ? { ...x, taken: v } : x)));
   const taken = stack.filter((s) => s.taken).length;
 
   async function save() {
@@ -75,7 +79,7 @@ function Form({ day, onClose, existing, snapshot, medMin }: { day: string; onClo
 
       {step === "stack" && (
         <div className="scan-step">
-          <span className="kicker">{taken} of {stack.length} taken{existing ? " · your list as it was that day" : ""}</span>
+          <span className="kicker">{taken} of {stack.length} taken{existing ? " · your list as it was that day" : dayTicked0 ? ` · ${dayTicked0} ticked during the day` : ""}</span>
           <h1 className="scan-q">Supplements today</h1>
           {SLOTS.map((slot) => {
             const list = stack.filter((s) => s.slot === slot.id);

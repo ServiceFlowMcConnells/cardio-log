@@ -1718,3 +1718,16 @@ select.input { appearance: auto; }
 .ev-list button.on { background: var(--panel); color: var(--ink); border-color: var(--ink); }
 .ev-list button.on .ev-tick { background: var(--ink); border-color: var(--ink); color: var(--panel); }
 .ev-list button.on .muted { color: var(--muted); opacity: 1; }
+/* Supplements: daytime ticks */
+.supp-today { display: grid; gap: 6px; margin: 4px 0 12px; padding: 12px 14px; border-radius: var(--r-md, 14px); background: var(--panel); }
+.supp-today-top { display: flex; align-items: baseline; justify-content: space-between; }
+.supp-today-top strong { font-size: 1.15rem; }
+.supp-bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.supp-bar i { display: block; height: 100%; background: var(--signal); border-radius: 3px; transition: width 0.25s ease; }
+.supp-head { justify-content: flex-start; }
+.supp-all { margin-left: auto; }
+.supp-row { align-items: center; }
+.supp-row .supp-name { flex: 1; min-width: 0; }
+.supp-tick { width: 26px; height: 26px; flex: none; border-radius: 7px; border: 1.5px solid var(--line); background: none; color: var(--panel); display: grid; place-items: center; padding: 0; cursor: pointer; }
+.supp-tick.on { background: var(--ink); border-color: var(--ink); }
+.supp-list li:has(.supp-tick) .supp-benefit { padding-left: 36px; }

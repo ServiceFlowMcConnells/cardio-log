@@ -6,7 +6,7 @@ import { HEADSPACE_NAME, MOOD_LABELS, gadBand, gadScore, moodLinks } from "../li
 import { illnessSpans, isSickDay } from "../lib/illness";
 import { deloadSpans, isDeloadDay } from "../lib/deload";
 import { useMeditation } from "../lib/meditation";
-import { fullStack, useEvenings } from "../lib/evening";
+import { fullStack, isCompleted, useEvenings } from "../lib/evening";
 import { formatShort } from "../lib/dates";
 import Note from "./Note";
 
@@ -43,7 +43,7 @@ export default function MoodSection({ data, part = "all" }: { data: AppData; par
   const steps = new Map<string, number>();
   for (const a of data.activity) if (a.steps != null) steps.set(a.day, a.steps);
   const meditated = new Set((med ?? []).map((m) => m.day));
-  const { links, pending } = moodLinks({ mood, sleep, trainedDays: trained, steps, stepTarget: data.settings.step_target || 15000, meditated, fullStack: new Map((evenings ?? []).filter((e) => e.stack.length).map((e) => [e.day, fullStack(e)])) });
+  const { links, pending } = moodLinks({ mood, sleep, trainedDays: trained, steps, stepTarget: data.settings.step_target || 15000, meditated, fullStack: new Map((evenings ?? []).filter((e) => isCompleted(e) && e.stack.length).map((e) => [e.day, fullStack(e)])) });
   const latest = gadList[gadList.length - 1];
   const f1 = (v: number) => v.toFixed(1);
 

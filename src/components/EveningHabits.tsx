@@ -1,6 +1,6 @@
 import type { AppData } from "../App";
 import Note from "./Note";
-import { fullStack, useEvenings, type EveningCheckin } from "../lib/evening";
+import { fullStack, isCompleted, useEvenings, type EveningCheckin } from "../lib/evening";
 import { minutesByDay, useMeditation } from "../lib/meditation";
 import { addDays, todayYmd, ymd } from "../lib/nutrition";
 
@@ -19,7 +19,7 @@ export default function EveningHabits({ data, onOpenDay }: { data: AppData; onOp
   const today = todayYmd();
   const days = Array.from({ length: DAYS }, (_, i) => addDays(today, i - DAYS + 1));
   const rows: Row[] = [
-    { id: "done", label: "Check-in done", test: (_d, e) => Boolean(e) },
+    { id: "done", label: "Check-in done", test: (_d, e) => isCompleted(e) },
     { id: "stack", label: "Full supplement stack", test: (_d, e) => Boolean(e && fullStack(e)) },
     { id: "med", label: "Meditation", test: (d) => (medDays.get(d) ?? 0) > 0 },
     { id: "screens", label: "Screen-free last hour", test: (_d, e) => e?.screens_before_bed === false },
@@ -54,7 +54,7 @@ export default function EveningHabits({ data, onOpenDay }: { data: AppData; onOp
   const results = splits.map((sp) => {
     const yes: { score: number; sleep: number | null; mood: number | null }[] = [];
     const no: typeof yes = [];
-    for (const e of evenings) {
+    for (const e of evenings.filter(isCompleted)) {
       const m = morning.get(addDays(e.day, 1));
       if (!m) continue;
       const t = sp.test(e, e.day);
