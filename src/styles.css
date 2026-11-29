@@ -1731,3 +1731,11 @@ select.input { appearance: auto; }
 .supp-tick { width: 26px; height: 26px; flex: none; border-radius: 7px; border: 1.5px solid var(--line); background: none; color: var(--panel); display: grid; place-items: center; padding: 0; cursor: pointer; }
 .supp-tick.on { background: var(--ink); border-color: var(--ink); }
 .supp-list li:has(.supp-tick) .supp-benefit { padding-left: 36px; }
+/* Your foods: tell look-alikes apart, edit or remove */
+.mf-meta { display: block; margin-top: 1px; font-size: 0.78rem; }
+.my-food + .my-food { border-top: 1px solid var(--line); }
+.my-food .list-row { border-top: 0; }
+.mf-more { font-size: 1.2rem; letter-spacing: 1px; color: var(--muted); }
+.mf-more.on { color: var(--ink); }
+.mf-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 14px 12px; }
+.mf-actions .btn.danger { color: var(--signal); border-color: var(--signal); }

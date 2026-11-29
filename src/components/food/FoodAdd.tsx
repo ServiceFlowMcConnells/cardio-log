@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import type { DbFood, Food, Macros, NewEntry, NutritionData, Recipe, RecentItem, Unit } from "../../lib/nutrition";
-import { UNIT_LABEL, VOLUME_UNITS, WEIGHT_UNITS, addEntries, adoptFood, convertAmount, lookupBarcode, saveFood, fromYmd, isTime, hourTime, macrosFor, nowHour, perServing, recentItems, scaleMacros, setFoodFlags, setRecipeFavorite, sumMacros, targetFor, todayYmd } from "../../lib/nutrition";
+import { UNIT_LABEL, VOLUME_UNITS, WEIGHT_UNITS, addEntries, adoptFood, convertAmount, foodUsage, lookupBarcode, saveFood, fromYmd, isTime, hourTime, macrosFor, nowHour, perServing, recentItems, scaleMacros, setFoodFlags, setRecipeFavorite, sumMacros, targetFor, todayYmd } from "../../lib/nutrition";
 import { useDesktop } from "../../lib/desktop";
-import FoodSearch, { type Picked } from "./FoodSearch";
+import FoodSearch, { MyFoodRow, type Picked } from "./FoodSearch";
 import { TimeSheet } from "./Pickers";
 import AmountPanel, { amountLabel, defaultAmount, defaultLine, type Loggable } from "./AmountPanel";
 import { HourPicker, MacroInputs, MacroLine, MacroSub, PlusIcon, Star, fmtG, fmtKcal, formKcal, macroForm, num, type MacroForm } from "./bits";
@@ -72,6 +72,7 @@ export default function FoodAdd({ nutri, day, time: time0, setNutri, onDone, onN
 
   const foodsById = useMemo(() => new Map(nutri.foods.map((f) => [f.id, f])), [nutri.foods]);
   const recipesById = useMemo(() => new Map(nutri.recipes.map((r) => [r.id, r])), [nutri.recipes]);
+  const usage = useMemo(() => foodUsage(nutri.log), [nutri.log]);
   const recents = useMemo(() => recentItems(nutri.log, nutri.foods, nutri.recipes), [nutri]);
   const myFoods = useMemo(() => nutri.foods.filter((f) => !f.archived).sort((a, b) => Number(b.favorite) - Number(a.favorite) || a.name.localeCompare(b.name)), [nutri.foods]);
   const recipes = useMemo(() => [...nutri.recipes].sort((a, b) => Number(b.favorite) - Number(a.favorite) || a.name.localeCompare(b.name)), [nutri.recipes]);
@@ -283,7 +284,7 @@ export default function FoodAdd({ nutri, day, time: time0, setNutri, onDone, onN
       {desktop && chips}
       <div style={desktop ? { marginTop: 12 } : undefined}>
         <FoodSearch nutri={nutri} onPick={pick} query={query} setQuery={setQuery} autoFocus={desktop || start === "search"} onNewFood={onNewFood} autoScan={start === "scan"}
-          dock={desktop ? undefined : dock} scanRequest={scanReq} focusRequest={focusReq} onAdd={addPicked} />
+          dock={desktop ? undefined : dock} scanRequest={scanReq} focusRequest={focusReq} onAdd={addPicked} onEditFood={onEditFood} onRemoveFood={removeFood} />
       </div>
       {!query.trim() && (
         <>
@@ -318,14 +319,9 @@ export default function FoodAdd({ nutri, day, time: time0, setNutri, onDone, onN
           ) : (
             <div className="panel list-panel" style={{ marginTop: 10 }}>
               {myFoods.map((f) => (
-                <div key={f.id} className="list-row rec-row">
-                  <button className="rec-main" onClick={() => setSel({ item: { type: "food", food: f, id: f.id } })}>
-                    <strong>{f.name}</strong>{f.brand && <span className="muted"> · {f.brand}</span>}
-                    <span className="small muted" style={{ display: "block" }}><MacroSub fire {...defaultLine({ type: "food", food: f, id: f.id }, nutri)} /></span>
-                  </button>
-                  <button className={`star-btn${f.favorite ? " on" : ""}`} aria-pressed={f.favorite} aria-label={f.favorite ? "Unstar" : "Star"} onClick={() => toggleFav(f.id, "food", !f.favorite)}><Star on={f.favorite} /></button>
-                  <button className="add-btn" onClick={() => pushFood(f)} aria-label={`Add ${f.name} to the plate`}><PlusIcon /></button>
-                </div>
+                <MyFoodRow key={f.id} food={f} nutri={nutri} usage={usage.get(f.id)} onOpen={() => setSel({ item: { type: "food", food: f, id: f.id } })} onAdd={() => pushFood(f)}
+                  onEdit={() => onEditFood(f)} onRemove={() => removeFood(f)}
+                  extra={<button className={`star-btn${f.favorite ? " on" : ""}`} aria-pressed={f.favorite} aria-label={f.favorite ? "Unstar" : "Star"} onClick={() => toggleFav(f.id, "food", !f.favorite)}><Star on={f.favorite} /></button>} />
               ))}
             </div>
           ))}
@@ -355,6 +351,13 @@ export default function FoodAdd({ nutri, day, time: time0, setNutri, onDone, onN
       )}
     </>
   );
+
+  // Remove one of your foods: hidden from search and My foods, past logs keep their numbers
+  async function removeFood(f: Food) {
+    setNutri((n) => ({ ...n, foods: n.foods.map((x) => (x.id === f.id ? { ...x, archived: true } : x)) }));
+    try { await setFoodFlags(f.id, { archived: true }); }
+    catch { setNutri((n) => ({ ...n, foods: n.foods.map((x) => (x.id === f.id ? { ...x, archived: false } : x)) })); }
+  }
 
   async function toggleFav(id: string, kind: "food" | "recipe", on: boolean) {
     setNutri((n) => (kind === "food" ? { ...n, foods: n.foods.map((f) => (f.id === id ? { ...f, favorite: on } : f)) } : { ...n, recipes: n.recipes.map((r) => (r.id === id ? { ...r, favorite: on } : r)) }));

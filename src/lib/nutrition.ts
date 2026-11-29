@@ -167,6 +167,18 @@ export function recentItems(log: LogEntry[], foods: Food[], recipes: Recipe[], l
   return [...seen.values()].slice(0, limit);
 }
 
+/** How often each of your foods was logged (in the loaded history) and when last, to tell look-alikes apart. */
+export function foodUsage(log: LogEntry[]): Map<string, { uses: number; last: string }> {
+  const m = new Map<string, { uses: number; last: string }>();
+  for (const e of log) {
+    if (e.kind !== "food" || !e.food_id) continue;
+    const u = m.get(e.food_id);
+    if (!u) m.set(e.food_id, { uses: 1, last: e.eaten_on });
+    else { u.uses++; if (e.eaten_on > u.last) u.last = e.eaten_on; }
+  }
+  return m;
+}
+
 /** Simple word-prefix search score: every query word must start a word in the name. Higher is better. */
 export function matchScore(name: string, q: string): number {
   const words = q.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);

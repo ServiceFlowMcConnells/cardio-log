@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { DbFood, Food, Macros, NutritionData, Recipe } from "../../lib/nutrition";
-import { foodByBarcode, loadFoodDb, lookupBarcode, matchScore, searchBranded } from "../../lib/nutrition";
+import { foodByBarcode, foodUsage, loadFoodDb, lookupBarcode, matchScore, searchBranded, todayYmd } from "../../lib/nutrition";
 import BarcodeScanner from "./BarcodeScanner";
 import { defaultLine } from "./AmountPanel";
 import { MacroSub, PlusIcon } from "./bits";
@@ -19,11 +19,51 @@ function Row({ onOpen, onAdd, label, children }: { onOpen: () => void; onAdd?: (
   );
 }
 
+const SOURCE: Record<Food["source"], string> = { custom: "Your label", off: "Open Food Facts", cofid: "McCance & Widdowson" };
+function ago(day: string): string {
+  const d = Math.round((new Date(`${todayYmd()}T12:00:00`).getTime() - new Date(`${day}T12:00:00`).getTime()) / 864e5);
+  return d <= 0 ? "today" : d === 1 ? "yesterday" : d < 7 ? `${d} days ago` : d < 60 ? `${Math.round(d / 7)} wk ago` : `${Math.round(d / 30)} mo ago`;
+}
+
+/** One of your own foods, with what you need to tell look-alikes apart (how often and when you last logged it,
+ *  where its numbers came from) and a ⋯ for edit and remove. Removing hides it from search and lists; past logs keep it. */
+export function MyFoodRow({ food, nutri, usage, onOpen, onAdd, onEdit, onRemove, extra }: {
+  food: Food; nutri: NutritionData; usage: { uses: number; last: string } | undefined;
+  onOpen: () => void; onAdd?: () => void; onEdit?: () => void; onRemove?: () => void; extra?: ReactNode;
+}) {
+  const [menu, setMenu] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const used = usage ? `Logged ${usage.uses}× · last ${ago(usage.last)}` : "Not logged recently";
+  return (
+    <div className="my-food">
+      <div className="list-row rec-row">
+        <button className="rec-main" onClick={onOpen}>
+          <strong>{food.name}</strong>{food.brand && <span className="muted"> · {food.brand}</span>}
+          <span className="small muted" style={{ display: "block" }}><Line {...defaultLine({ type: "food", food, id: food.id }, nutri)} /></span>
+          <span className="small muted mf-meta">{used} · {SOURCE[food.source]}{food.barcode ? " · barcode" : ""}</span>
+        </button>
+        {extra}
+        {(onEdit || onRemove) && <button className={`icon-btn mf-more${menu ? " on" : ""}`} aria-expanded={menu} aria-label={`More for ${food.name}`} onClick={() => { setMenu((m) => !m); setConfirm(false); }}>⋯</button>}
+        {onAdd && <button className="add-btn" onClick={onAdd} aria-label={`Add ${food.name} to the plate`}><PlusIcon /></button>}
+      </div>
+      {menu && (
+        <div className="mf-actions">
+          {onEdit && <button className="btn ghost small" onClick={onEdit}>Edit food</button>}
+          {onRemove && <button className={`btn ghost small${confirm ? " danger" : ""}`} onClick={() => (confirm ? onRemove() : setConfirm(true))}>{confirm ? "Tap again to remove" : "Remove from my foods"}</button>}
+          {confirm && <span className="small muted">Past logs keep it.</span>}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export type Picked = { type: "food"; food: Food } | { type: "db"; db: DbFood } | { type: "recipe"; recipe: Recipe };
 
 
 /** Search box over your foods (and recipes), the McCance & Widdowson reference foods, and Open Food Facts. */
-export default function FoodSearch({ nutri, onPick, recipes = true, query, setQuery, autoFocus, onNewFood, autoScan, dock, scanRequest, focusRequest, onAdd }: {
+export default function FoodSearch({ nutri, onPick, recipes = true, query, setQuery, autoFocus, onNewFood, autoScan, dock, scanRequest, focusRequest, onAdd, onEditFood, onRemoveFood }: {
+  onEditFood?: (f: Food) => void;
+  onRemoveFood?: (f: Food) => void;
   nutri: NutritionData;
   onPick: (p: Picked) => void;
   recipes?: boolean;
@@ -72,13 +112,16 @@ export default function FoodSearch({ nutri, onPick, recipes = true, query, setQu
     loadFoodDb().then(setDb).catch(() => setDbErr(true));
   }, [q, db]);
 
+  const usage = useMemo(() => foodUsage(nutri.log), [nutri.log]);
   const mine = useMemo(() => {
     if (q.length < 1) return [];
     const bonus = (s: number, extra: number) => (s < 0 ? -1 : s + extra);
-    const fs = nutri.foods.filter((f) => !f.archived).map((f) => ({ p: { type: "food", food: f } as Picked, s: bonus(matchScore(`${f.name} ${f.brand ?? ""}`, q), f.favorite ? 1 : 0) }));
-    const rs = recipes ? nutri.recipes.map((r) => ({ p: { type: "recipe", recipe: r } as Picked, s: bonus(matchScore(r.name, q), 1) })) : [];
-    return [...fs, ...rs].filter((x) => x.s >= 0).sort((a, b) => b.s - a.s).slice(0, 12).map((x) => x.p);
-  }, [nutri, q, recipes]);
+    // Foods you actually log rise above look-alikes you don't, most-logged first
+    const used = (id: string) => { const u = usage.get(id)?.uses ?? 0; return u ? 2 + Math.log2(1 + u) : 0; };
+    const fs = nutri.foods.filter((f) => !f.archived).map((f) => ({ p: { type: "food", food: f } as Picked, s: bonus(matchScore(`${f.name} ${f.brand ?? ""}`, q), (f.favorite ? 1 : 0) + used(f.id)), u: usage.get(f.id)?.uses ?? 0 }));
+    const rs = recipes ? nutri.recipes.map((r) => ({ p: { type: "recipe", recipe: r } as Picked, s: bonus(matchScore(r.name, q), 1), u: 0 })) : [];
+    return [...fs, ...rs].filter((x) => x.s >= 0).sort((a, b) => b.s - a.s || b.u - a.u).slice(0, 12).map((x) => x.p);
+  }, [nutri, q, recipes, usage]);
 
   const generic = useMemo(() => {
     if (!db || q.length < 2) return [];
@@ -150,15 +193,14 @@ export default function FoodSearch({ nutri, onPick, recipes = true, query, setQu
             <>
               <h3 className="group-h">Your foods{recipes ? " and recipes" : ""}</h3>
               <div className="panel list-panel">
-                {mine.map((p) => (
-                  <Row key={p.type + (p.type === "food" ? p.food.id : p.type === "recipe" ? p.recipe.id : "")} onOpen={() => onPick(p)} onAdd={onAdd && (() => onAdd(p))} label={p.type === "food" ? p.food.name : p.type === "recipe" ? p.recipe.name : ""}>
-                    {p.type === "food" ? (
-                      <span><strong>{p.food.name}</strong>{p.food.brand && <span className="muted"> · {p.food.brand}</span>}<span className="small muted" style={{ display: "block" }}><Line {...defaultLine({ type: "food", food: p.food, id: p.food.id }, nutri)} /></span></span>
-                    ) : p.type === "recipe" ? (
-                      <span><strong>{p.recipe.name}</strong> <span className="chip">recipe</span><span className="small muted" style={{ display: "block" }}><Line {...defaultLine({ type: "recipe", recipe: p.recipe }, nutri)} /></span></span>
-                    ) : null}
+                {mine.map((p) => p.type === "food" ? (
+                  <MyFoodRow key={"food" + p.food.id} food={p.food} nutri={nutri} usage={usage.get(p.food.id)} onOpen={() => onPick(p)} onAdd={onAdd && (() => onAdd(p))}
+                    onEdit={onEditFood && (() => onEditFood(p.food))} onRemove={onRemoveFood && (() => onRemoveFood(p.food))} />
+                ) : p.type === "recipe" ? (
+                  <Row key={"recipe" + p.recipe.id} onOpen={() => onPick(p)} onAdd={onAdd && (() => onAdd(p))} label={p.recipe.name}>
+                    <span><strong>{p.recipe.name}</strong> <span className="chip">recipe</span><span className="small muted" style={{ display: "block" }}><Line {...defaultLine({ type: "recipe", recipe: p.recipe }, nutri)} /></span></span>
                   </Row>
-                ))}
+                ) : null)}
               </div>
             </>
           )}
