@@ -1800,3 +1800,55 @@ select.input { appearance: auto; }
 .desk .hour.empty-hour { margin-top: 0; }
 .desk .empty-hour .hour-head { min-height: 28px; border-top: 1px dashed var(--line); }
 .desk .meal-card + .hour, .desk .hour + .meal-card { margin-top: 8px; }
+
+/* ===== Laptop dashboard ===== */
+.dh { display: grid; gap: 16px; }
+.dh-stats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; }
+.dh-stats > .tile { min-height: 0; }
+.dh-grid { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr); gap: 16px; align-items: start; }
+.dh-main, .dh-side { display: grid; gap: 14px; align-content: start; min-width: 0; }
+.dstat { gap: 4px; }
+.dstat-v { font-family: var(--display); font-weight: 700; font-size: 1.7rem; line-height: 1; }
+.dstat-v small { font-size: 0.95rem; color: var(--muted); font-weight: 600; }
+.dstat-bar { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.dstat-bar i { display: block; height: 100%; border-radius: 2px; }
+.dsess { padding: 0; overflow: hidden; }
+.dsess-head { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: end; gap: 16px; width: 100%; padding: 14px 16px 12px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; border-bottom: 1px solid var(--line); }
+.dsess-head:hover .dsess-open { text-decoration: underline; }
+.dsess-name { display: block; font-family: var(--display); font-weight: 700; font-size: 1.9rem; line-height: 1.05; letter-spacing: 0.01em; text-transform: uppercase; }
+.dsess-open { font-weight: 600; color: var(--signal); white-space: nowrap; }
+.dsess-empty { display: grid; gap: 4px; text-align: left; cursor: pointer; color: inherit; font: inherit; }
+.dsess-empty strong { font-family: var(--display); font-size: 1.6rem; }
+.dtrends { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.dtrend { display: grid; gap: 6px; text-align: left; cursor: pointer; color: inherit; font: inherit; padding: 12px 14px; }
+.dtrend:hover { border-color: var(--muted); }
+.dtrend-v { font-family: var(--display); font-weight: 700; font-size: 1.4rem; }
+.dtrend-v small { font-family: var(--body); font-size: 0.8rem; font-weight: 500; color: var(--muted); }
+.dbars { display: flex; align-items: flex-end; gap: 3px; height: 56px; }
+.dbars span { flex: 1; height: 100%; display: flex; align-items: flex-end; }
+.dbars i { display: block; width: 100%; border-radius: 2px 2px 0 0; opacity: 0.85; }
+.dlist { padding: 0; overflow: hidden; }
+.dlist-head { display: flex; align-items: baseline; justify-content: space-between; padding: 12px 14px 6px; }
+.dlist-head h2 { font-size: 1.05rem; }
+.dh-quote { margin: 0; padding: 2px 4px; color: var(--muted); font-style: italic; }
+.dh-quote .kicker { font-style: normal; margin-bottom: 2px; }
+
+/* Laptop table */
+.dt { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.dt th { text-align: left; font-weight: 600; font-size: 0.78rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); padding: 6px 14px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.dt td { padding: 8px 14px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.dt tbody tr:last-child td { border-bottom: 0; }
+.dt .r { text-align: right; }
+.dt tr.click { cursor: pointer; }
+.dt tr.click:hover td { background: color-mix(in srgb, var(--ground) 65%, transparent); }
+.dt tr.sel td { background: color-mix(in srgb, var(--signal) 8%, transparent); }
+.dt tr:focus-visible { outline: 2px solid var(--signal); outline-offset: -2px; }
+.dt-sort { border: 0; background: none; padding: 0; font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
+.dt-sort:hover { color: var(--ink); }
+.dt-empty { color: var(--muted); text-align: center; padding: 16px; }
+.dt tfoot td { font-weight: 700; border-top: 1px solid var(--line); border-bottom: 0; }
+@media (max-width: 1180px) { .dh-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); } .dh-grid { grid-template-columns: minmax(0, 1fr); } }
+.app.desk:not(.narrow) { max-width: 1560px; }
+.dt td.r { white-space: nowrap; }
+.dh-grid { grid-template-columns: minmax(0, 1.65fr) minmax(340px, 1fr); }
+@media (max-width: 1180px) { .dh-grid { grid-template-columns: minmax(0, 1fr); } }

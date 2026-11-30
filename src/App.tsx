@@ -430,6 +430,9 @@ export default function App() {
         onSteps={() => { setProgMode("body"); home("progress"); }}
         onCardio={() => { setProgMode("cardio"); home("progress"); }}
         onEvening={() => go({ k: "evening", day: todayYmd() })}
+        onFood={() => home("food")}
+        onProgress={(m) => { setProgMode(m); home("progress"); }}
+        onOpenSession={(s) => go({ k: "cardio", session: s })}
         side={desktop && deskPreview ? (
           <div className="panel detail-panel home-preview">
             <SessionPreview key={`${deskPreview.template.id}-${deskPreview.date}`} data={data} hero={deskPreview} onStart={startWorkout} onClose={() => setDeskPreview(null)} onCreatedExercise={refresh} />

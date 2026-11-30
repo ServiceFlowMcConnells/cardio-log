@@ -20,6 +20,8 @@ import { inAndroidApp } from "../../lib/nativeTimer";
 import { todayYmd, addDays as addYmd } from "../../lib/nutrition";
 import { useDesktop } from "../../lib/desktop";
 import Chevrons from "../Chevrons";
+import { FoodStats, FoodToday, RecentActivity, SessionTable, Trends } from "./DeskDash";
+import type { Session } from "../../lib/types";
 import { MODE_TEXT, isSickDay, sickRestDay, todayMode } from "../../lib/illness";
 import { fullStack, isCompleted, showEveningCard, useEvenings } from "../../lib/evening";
 
@@ -37,6 +39,10 @@ interface Props {
   onOpenWorkout: (w: Workout) => void;
   /** Laptop: the preview shows beside the hero rather than as its own screen. */
   side?: React.ReactNode;
+  /** Laptop dashboard links */
+  onFood?: () => void;
+  onProgress?: (m: "strength" | "weight" | "body") => void;
+  onOpenSession?: (s: Session) => void;
 }
 
 const sameDay = (w: Workout, d: string) => ymd(new Date(w.started_at)) === d;
@@ -91,7 +97,7 @@ function FitName({ text, className = "hero-name" }: { text: string; className?: 
   return <span ref={ref} className={className}>{text}</span>;
 }
 
-export default function Home({ data, onPreview, onPlan, goSettings, onScan, onSteps, onCardio, onEvening, onOpenWorkout, side }: Props) {
+export default function Home({ data, onPreview, onPlan, goSettings, onScan, onSteps, onCardio, onEvening, onOpenWorkout, side, onFood, onProgress, onOpenSession }: Props) {
   const evenings = useEvenings();
   const desktop = useDesktop();
   const today = ymd(new Date());
@@ -178,59 +184,115 @@ export default function Home({ data, onPreview, onPlan, goSettings, onScan, onSt
         {flag && <p className="small home-flag"><span className={`coach-chip tone-${flag.tone}`}>Spacing</span> {flag.title}. <button className="link small" onClick={onPlan}>See why</button></p>}
       </section>
 
-      <div className="home-grid">
-        <div className="home-main">
-          <section className="quote-card">
-            <span className="kicker">{kicker}</span>
-            <p className="quote">{dailyQuote(now)}</p>
-          </section>
-
-          {sick && MODE_TEXT[sick.reason][sick.mode] && (
-            <div className={`sick-strip ${sick.mode}`} role="status">
-              <strong>{MODE_TEXT[sick.reason][sick.mode]}</strong>
-              <span className="small">
-                {sick.mode === "rest" && (sick.reason === "fever_clear" ? "You had a fever, so today stays a rest day: a full day clear before lifting. Tomorrow's session starts easy." : "Today's session is skipped and planned cardio cleared. The program waits for you.")}
-                {!todaysCheckin(data.checkins) && sick.reason === "sick" && " Carried over from your last scan: do today's scan to update it."}
-                {sick.mode === "light" && (sick.reason === "comeback" ? "Your first session back is an easy one: about half the sets, a little lighter, RPE 7 max." : "Today's session is the easy version: about half the sets, a little lighter, RPE 7 max. Keep cardio easy and short.")}
-                {sick.mode === "normal" && "Full session as planned. Keep cardio easy, and a dip won't count against your progress."}
-              </span>
-            </div>
-          )}
-
-          {doneToday.length > 0 && (
-            <div className="done-strip">
-              {doneToday.map((w) => (
-                <button key={w.id} className="done-row" onClick={() => onOpenWorkout(w)}>
-                  <span className="done-tick" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
-                  <span style={{ flex: 1, minWidth: 0 }}><strong>{w.name}</strong> <span className="small muted">{w.duration_min != null ? `${Math.round(w.duration_min)} min` : "done"}</span></span>
-                  <span aria-hidden="true" className="muted">›</span>
-                </button>
-              ))}
-            </div>
-          )}
-
-          {hero ? <HeroCard data={data} hero={hero} onOpen={() => onPreview(hero)} /> : (
-            <button className="hero-card quiet" onClick={onPlan}>
-              <Chevrons />
-              <span className="hero-kicker">Nothing planned</span>
-              <span className="hero-name">PLAN YOUR WEEK</span>
-              <span className="small muted">Pick your training days and the coach fills them in.</span>
-            </button>
-          )}
-          {showEveningCard(now) && <EveningCard done={evenings?.find((e) => e.day === today && isCompleted(e)) ?? null} onOpen={onEvening} />}
-          {desktop && side}
-        </div>
-
-        <div className="home-side">
-          <div className="tiles">
+      {desktop ? (
+        <div className="dh">
+          <div className="dh-stats">
             <ReadinessTile checkins={data.checkins} onScan={onScan} />
+            <FoodStats data={data} onOpen={() => onFood?.()} />
             <StepsTile data={data} onOpen={onSteps} />
             <WaterTile data={data} onOpen={onSteps} />
             <CardioTile data={data} onOpen={onCardio} />
           </div>
-          <LowReadiness checkins={data.checkins} />
+          <div className="dh-grid">
+            <div className="dh-main">
+              {sick && MODE_TEXT[sick.reason][sick.mode] && (
+                <div className={`sick-strip ${sick.mode}`} role="status">
+                  <strong>{MODE_TEXT[sick.reason][sick.mode]}</strong>
+                  <span className="small">
+                    {sick.mode === "rest" && (sick.reason === "fever_clear" ? "You had a fever, so today stays a rest day: a full day clear before lifting. Tomorrow's session starts easy." : "Today's session is skipped and planned cardio cleared. The program waits for you.")}
+                    {!todaysCheckin(data.checkins) && sick.reason === "sick" && " Carried over from your last scan: do today's scan to update it."}
+                    {sick.mode === "light" && (sick.reason === "comeback" ? "Your first session back is an easy one: about half the sets, a little lighter, RPE 7 max." : "Today's session is the easy version: about half the sets, a little lighter, RPE 7 max. Keep cardio easy and short.")}
+                    {sick.mode === "normal" && "Full session as planned. Keep cardio easy, and a dip won't count against your progress."}
+                  </span>
+                </div>
+              )}
+
+              {doneToday.length > 0 && (
+                <div className="done-strip">
+                  {doneToday.map((w) => (
+                    <button key={w.id} className="done-row" onClick={() => onOpenWorkout(w)}>
+                      <span className="done-tick" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
+                      <span style={{ flex: 1, minWidth: 0 }}><strong>{w.name}</strong> <span className="small muted">{w.duration_min != null ? `${Math.round(w.duration_min)} min` : "done"}</span></span>
+                      <span aria-hidden="true" className="muted">›</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {hero ? <SessionTable data={data} hero={hero} onOpen={() => onPreview(hero)} /> : (
+                <button className="panel dsess-empty" onClick={onPlan}>
+                  <span className="kicker">Nothing planned</span>
+                  <strong>Plan your week</strong>
+                  <span className="small muted">Pick your training days and the coach fills them in.</span>
+                </button>
+              )}
+              {side}
+              {showEveningCard(now) && <EveningCard done={evenings?.find((e) => e.day === today && isCompleted(e)) ?? null} onOpen={onEvening} />}
+              <Trends data={data} onOpen={(m) => onProgress?.(m)} />
+            </div>
+            <div className="dh-side">
+              <LowReadiness checkins={data.checkins} />
+              <FoodToday data={data} onOpen={() => onFood?.()} />
+              <RecentActivity data={data} onWorkout={onOpenWorkout} onSession={(x) => onOpenSession?.(x)} />
+              <p className="dh-quote"><span className="kicker">{kicker}</span>{dailyQuote(now)}</p>
+            </div>
+          </div>
         </div>
-      </div>
+      ) : (
+      <div className="home-grid">
+          <div className="home-main">
+            <section className="quote-card">
+              <span className="kicker">{kicker}</span>
+              <p className="quote">{dailyQuote(now)}</p>
+            </section>
+  
+            {sick && MODE_TEXT[sick.reason][sick.mode] && (
+              <div className={`sick-strip ${sick.mode}`} role="status">
+                <strong>{MODE_TEXT[sick.reason][sick.mode]}</strong>
+                <span className="small">
+                  {sick.mode === "rest" && (sick.reason === "fever_clear" ? "You had a fever, so today stays a rest day: a full day clear before lifting. Tomorrow's session starts easy." : "Today's session is skipped and planned cardio cleared. The program waits for you.")}
+                  {!todaysCheckin(data.checkins) && sick.reason === "sick" && " Carried over from your last scan: do today's scan to update it."}
+                  {sick.mode === "light" && (sick.reason === "comeback" ? "Your first session back is an easy one: about half the sets, a little lighter, RPE 7 max." : "Today's session is the easy version: about half the sets, a little lighter, RPE 7 max. Keep cardio easy and short.")}
+                  {sick.mode === "normal" && "Full session as planned. Keep cardio easy, and a dip won't count against your progress."}
+                </span>
+              </div>
+            )}
+  
+            {doneToday.length > 0 && (
+              <div className="done-strip">
+                {doneToday.map((w) => (
+                  <button key={w.id} className="done-row" onClick={() => onOpenWorkout(w)}>
+                    <span className="done-tick" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
+                    <span style={{ flex: 1, minWidth: 0 }}><strong>{w.name}</strong> <span className="small muted">{w.duration_min != null ? `${Math.round(w.duration_min)} min` : "done"}</span></span>
+                    <span aria-hidden="true" className="muted">›</span>
+                  </button>
+                ))}
+              </div>
+            )}
+  
+            {hero ? <HeroCard data={data} hero={hero} onOpen={() => onPreview(hero)} /> : (
+              <button className="hero-card quiet" onClick={onPlan}>
+                <Chevrons />
+                <span className="hero-kicker">Nothing planned</span>
+                <span className="hero-name">PLAN YOUR WEEK</span>
+                <span className="small muted">Pick your training days and the coach fills them in.</span>
+              </button>
+            )}
+            {showEveningCard(now) && <EveningCard done={evenings?.find((e) => e.day === today && isCompleted(e)) ?? null} onOpen={onEvening} />}
+            {desktop && side}
+          </div>
+  
+          <div className="home-side">
+            <div className="tiles">
+              <ReadinessTile checkins={data.checkins} onScan={onScan} />
+              <StepsTile data={data} onOpen={onSteps} />
+              <WaterTile data={data} onOpen={onSteps} />
+              <CardioTile data={data} onOpen={onCardio} />
+            </div>
+            <LowReadiness checkins={data.checkins} />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
