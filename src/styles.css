@@ -1739,3 +1739,64 @@ select.input { appearance: auto; }
 .mf-more.on { color: var(--ink); }
 .mf-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 14px 12px; }
 .mf-actions .btn.danger { color: var(--signal); border-color: var(--signal); }
+
+/* ===== Laptop: desktop styling. Same screens as the phone, styled like a desktop app:
+   thin borders and small corners instead of floating cards, normal-size text, tabs instead of
+   pill switches, compact buttons and rows. The phone is unchanged. ===== */
+.app.desk { max-width: 1360px; padding: 20px 32px 64px; font-size: 0.95rem; }
+.desk h1 { font-size: 1.7rem; }
+.desk h2 { font-size: 1.2rem; }
+.desk .section { margin-top: 22px; }
+
+/* Surfaces: flat panels with a hairline, 10px corners */
+.desk .panel, .desk .empty, .desk .session-card, .desk .tile, .desk .hero-card, .desk .prog-hero,
+.desk .meal-card, .desk .supp-today, .desk .lift-card, .desk .tpl, .desk .wk-col, .desk .note-card {
+  border-radius: 10px; border: 1px solid var(--line); box-shadow: none;
+}
+.desk .panel { padding: 14px 16px; }
+.desk .empty { padding: 18px 16px; }
+.desk .list-panel { padding: 0; overflow: hidden; }
+.desk .list-row { padding: 9px 14px; }
+.desk .list-row:hover { background: color-mix(in srgb, var(--ground) 60%, transparent); filter: none; }
+
+/* Pill switches become tabs */
+.desk .seg { display: flex; justify-content: flex-start; gap: 2px; background: transparent; border-radius: 0; padding: 0; border-bottom: 1px solid var(--line); }
+.desk .seg button { flex: none; min-height: 36px; padding: 0 14px; border-radius: 0; background: transparent; color: var(--muted); font-weight: 600; box-shadow: inset 0 -2px 0 transparent; }
+.desk .seg button:hover { color: var(--ink); }
+.desk .seg button.on { background: transparent; color: var(--ink); box-shadow: inset 0 -2px 0 var(--signal); }
+
+/* Buttons, chips, inputs: desktop sizes */
+.desk .btn { min-height: 36px; padding: 0 14px; border-radius: 8px; font-size: 0.92rem; }
+.desk .btn.block { width: auto; }
+.desk .save-bar .btn.block, .desk .scan-foot .btn.block, .desk .preview-foot .btn.block, .desk form .btn.block { width: 100%; }
+.desk .chip { border-radius: 6px; }
+.desk .input { min-height: 38px; border-radius: 8px; }
+.desk .icon-btn { width: 34px; height: 34px; border-radius: 8px; }
+
+/* Dashboard */
+.desk .home { gap: 16px; }
+.desk .home-hello { font-size: 1.6rem; }
+.desk .home-grid { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 16px; }
+.desk .quote-card { padding: 0; }
+.desk .quote { font-size: 1.25rem; line-height: 1.25; }
+.desk .hero-card { min-height: 0; padding: 16px 18px; gap: 6px; }
+.desk .hero-name { --hero-fs: 2.3rem; }
+.desk .tile { min-height: 0; padding: 12px 14px; gap: 4px; }
+.desk .tiles { gap: 12px; }
+.desk .wk-row { gap: 6px; }
+
+/* Progress */
+.desk .prog-hero .hero-name { font-size: 2rem; }
+.desk .prog-body > .tiles .tile { min-height: 0; }
+
+/* Food: compact hour rows and pills, every hour still listed */
+.desk .time-pill { font-size: 0.85rem; padding: 2px 8px; border-radius: 6px; }
+.desk .hour { padding-block: 2px; }
+.desk .meal-card { padding: 10px 14px; }
+
+/* Supplements: use the width, slots side by side */
+.desk .supp-slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.desk .supp-slots > .supp-slot { margin: 0; }
+.desk .hour.empty-hour { margin-top: 0; }
+.desk .empty-hour .hour-head { min-height: 28px; border-top: 1px dashed var(--line); }
+.desk .meal-card + .hour, .desk .hour + .meal-card { margin-top: 8px; }

@@ -513,7 +513,7 @@ export default function App() {
       else home(n);
     };
     // Editors and forms read best at a comfortable width; overview pages use the full width
-    const narrow = ["cardio", "template", "program", "settings", "supplements", "readiness", "workout", "food-edit", "recipe", "targets"].includes(view.k);
+    const narrow = ["cardio", "template", "program", "settings", "readiness", "workout", "food-edit", "recipe", "targets"].includes(view.k);
     const SECTION: Record<DeskNav, string> = { week: "Dashboard", food: "Food", plan: "Plan my week", train: "Programs & templates", exercises: "Exercises", history: "History", progress: "Progress", supplements: "Supplements", settings: "Settings" };
     const sub: string | null = (() => {
       switch (view.k) {

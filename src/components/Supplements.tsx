@@ -66,6 +66,7 @@ export default function Supplements({ onBack }: { onBack: () => void }) {
         </p>
       )}
       {all == null && <p className="muted small">Loading…</p>}
+      <div className="supp-slots">
       {all != null && SLOTS.map((slot) => {
         const list = items.filter((i) => i.slot === slot.id);
         if (!editing && !list.length) return null;
@@ -115,6 +116,7 @@ export default function Supplements({ onBack }: { onBack: () => void }) {
           </section>
         );
       })}
+      </div>
       {!editing && <p className="small muted supp-foot">Bloods before and after the Tongkat Ali course: testosterone, ferritin, iron and vitamin D.</p>}
     </>
   );

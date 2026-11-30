@@ -151,11 +151,11 @@ export default function Home({ data, onPreview, onPlan, goSettings, onScan, onSt
 
       <section className="home-week" aria-label="This week">
         <div className="ticker" role="img" aria-label={`${label}. ${D} of ${P} planned sessions done.`}>
-          {P === 0 ? <span className="tick empty" /> : Array.from({ length: P }, (_, i) => <span key={i} className={`tick${i < D ? " on" : ""}`} />)}
+          {P === 0 ? <span className="tick" /> : Array.from({ length: P }, (_, i) => <span key={i} className={`tick${i < D ? " on" : ""}`} />)}
         </div>
         <div className="ticker-label">
           <strong>{label}</strong>
-          {subLabel && <span className="small muted">{subLabel}</span>}
+          {subLabel ? <span className="small muted">{subLabel}</span> : P === 0 && <button className="link small" onClick={onPlan}>Plan my week</button>}
         </div>
         <div className="wk-row">
           {days.map((d) => {
