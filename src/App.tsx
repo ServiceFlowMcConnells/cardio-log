@@ -36,6 +36,7 @@ import Home, { type HeroSession } from "./components/home/Home";
 import SessionPreview from "./components/home/SessionPreview";
 import EveningCheckin from "./components/EveningCheckin";
 import History from "./components/History";
+import DeskHistory from "./components/DeskHistory";
 import Progress, { MODE_KEY as PROGRESS_MODE_KEY, PROGRESS_MODES, type Mode as ProgressMode } from "./components/Progress";
 import SettingsView from "./components/SettingsView";
 import SessionEditor, { hasDraft as hasCardioDraft } from "./components/SessionEditor";
@@ -442,12 +443,22 @@ export default function App() {
     );
   } else if (tab === "history") {
     body = (
+      desktop ? (
+        <DeskHistory
+          data={data}
+          inView={(iso) => inRange(deskRange, iso)}
+          onOpenSession={(s) => go({ k: "cardio", session: s })}
+          onOpenWorkout={(w) => go({ k: "summary", workoutId: w.id })}
+          onTrain={() => home("train")}
+        />
+      ) : (
       <History
         data={desktop ? { ...data, sessions: data.sessions.filter((x) => inRange(deskRange, x.performed_at)), workouts: data.workouts.filter((x) => inRange(deskRange, x.started_at)) } : data}
         onOpenSession={(s) => go({ k: "cardio", session: s })}
         onOpenWorkout={(w) => go({ k: "summary", workoutId: w.id })}
         onTrain={() => home("train")}
       />
+      )
     );
   } else if (tab === "train" && desktop) {
     body = <DeskTrain data={data} onChanged={refresh} onOpenExercise={(id) => { setDeskExercise(id); home("exercises"); }} onPlan={() => go({ k: "plan" })} />;

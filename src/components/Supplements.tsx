@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from "react";
+import { useDesktop } from "../lib/desktop";
+import SidePane from "./desk/SidePane";
 import { dayStack, saveTicks, useEvenings, type StackEntry } from "../lib/evening";
 import { todayYmd } from "../lib/nutrition";
 import type { SlotId, SupplementItem } from "../lib/supplements";
@@ -9,6 +11,7 @@ import { EVIDENCE_LABEL, SLOTS, activeItems, currentSlot, moveSupplementItem, re
 export default function Supplements({ onBack }: { onBack: () => void }) {
   const now = currentSlot();
   const all = useSupplementItems();
+  const desktop = useDesktop();
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState<null | { id?: string; slot: SlotId }>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
@@ -46,7 +49,7 @@ export default function Supplements({ onBack }: { onBack: () => void }) {
           <p className="muted small">Daily stack, by time of day</p>
         </div>
         <div style={{ display: "flex", gap: 6 }}>
-          <button className="btn ghost" onClick={() => { setEditing((e) => !e); setForm(null); setConfirm(null); }}>{editing ? "Finish editing" : "Edit"}</button>
+          {!desktop && <button className="btn ghost" onClick={() => { setEditing((e) => !e); setForm(null); setConfirm(null); }}>{editing ? "Finish editing" : "Edit"}</button>}
           {!editing && <button className="btn ghost done-btn" onClick={onBack}>Done</button>}
         </div>
       </div>
@@ -66,6 +69,55 @@ export default function Supplements({ onBack }: { onBack: () => void }) {
         </p>
       )}
       {all == null && <p className="muted small">Loading…</p>}
+      {desktop && all != null ? (
+        <div className={`dsplit${form ? " with-pane" : ""}`}>
+          <div className="panel list-panel">
+            <table className="dt supp-table" aria-label="Your supplements">
+              <colgroup><col style={{ width: 40 }} /><col style={{ width: "22%" }} /><col style={{ width: "16%" }} /><col style={{ width: 96 }} /><col /><col style={{ width: 150 }} /></colgroup>
+              <thead><tr><th /><th>Supplement</th><th>Dose</th><th>Evidence</th><th>What it's for</th><th /></tr></thead>
+              <tbody>
+                {SLOTS.map((slot) => {
+                  const list = items.filter((i) => i.slot === slot.id);
+                  const allOn = list.length > 0 && list.every((s) => taken.has(s.id));
+                  return [
+                    <tr key={slot.id} className={`st-slot${slot.id === now ? " now" : ""}`}>
+                      <td>{list.length > 0 && <button className={`supp-tick${allOn ? " on" : ""}`} role="checkbox" aria-checked={allOn} aria-label={`Taken everything ${slot.title.toLowerCase()}`} onClick={() => tickSlot(slot.id, !allOn)}>{allOn && <TickIcon />}</button>}</td>
+                      <td colSpan={4}><strong>{slot.title}</strong>{slot.id === now && <span className="chip supp-now" style={{ marginLeft: 8 }}>Now</span>}{slot.when && <span className="small muted"> · {slot.when}</span>}{list.length > 0 && <span className="small muted"> · {list.filter((s) => taken.has(s.id)).length} of {list.length}</span>}</td>
+                      <td className="r"><button className="link small" onClick={() => { setForm({ slot: slot.id as SlotId }); setConfirm(null); }}>+ Add</button></td>
+                    </tr>,
+                    ...list.map((s, i) => (
+                      <tr key={s.id} className={`st-item${form?.id === s.id ? " sel" : ""}`}>
+                        <td><button className={`supp-tick${taken.has(s.id) ? " on" : ""}`} role="checkbox" aria-checked={taken.has(s.id)} aria-label={`Taken ${s.name}`} onClick={() => tick(s.id)}>{taken.has(s.id) && <TickIcon />}</button></td>
+                        <td><strong>{s.name}</strong></td>
+                        <td className="muted">{s.dose}</td>
+                        <td>{s.evidence && <span className={`chip ev-${s.evidence}`}>{EVIDENCE_LABEL[s.evidence]}</span>}</td>
+                        <td className="small st-benefit">{s.benefit ?? <span className="muted">–</span>}</td>
+                        <td className="r st-tools">
+                          <button className="icon-btn" aria-label={`Move ${s.name} up`} disabled={busy || i === 0} onClick={() => run(() => moveSupplementItem(all, s.id, -1))}>↑</button>
+                          <button className="icon-btn" aria-label={`Move ${s.name} down`} disabled={busy || i === list.length - 1} onClick={() => run(() => moveSupplementItem(all, s.id, 1))}>↓</button>
+                          <button className="link small" onClick={() => { setForm({ id: s.id, slot: s.slot }); setConfirm(null); }}>Edit</button>
+                        </td>
+                      </tr>
+                    )),
+                  ];
+                })}
+              </tbody>
+            </table>
+          </div>
+          {form && (() => {
+            const item = form.id ? items.find((x) => x.id === form.id) : undefined;
+            const slotTitle = SLOTS.find((x) => x.id === form.slot)?.title ?? "";
+            return (
+              <SidePane title={item ? item.name : `Add to ${slotTitle.toLowerCase()}`} sub={item ? `${slotTitle}${item.dose ? ` · ${item.dose}` : ""}` : undefined} onClose={() => { setForm(null); setConfirm(null); }}
+                actions={item ? <button className={`btn ghost${confirm === item.id ? " danger" : ""}`} disabled={busy} onClick={() => (confirm === item.id ? run(async () => { await retireSupplementItem(item.id); setConfirm(null); setForm(null); }) : setConfirm(item.id))}>{confirm === item.id ? "Click again to remove" : "Remove from my list"}</button> : undefined}>
+                <ItemForm key={form.id ?? `new-${form.slot}`} item={item} slot={form.slot} busy={busy} onCancel={() => setForm(null)}
+                  onSave={(v) => run(async () => { await saveSupplementItem(item ? { ...v, id: item.id } : { ...v, position: items.filter((x) => x.slot === v.slot).length }); setForm(null); })} />
+                {item && <p className="small muted">Removing keeps it in past check-ins; it just leaves your list from today.</p>}
+              </SidePane>
+            );
+          })()}
+        </div>
+      ) : (
       <div className="supp-slots">
       {all != null && SLOTS.map((slot) => {
         const list = items.filter((i) => i.slot === slot.id);
@@ -117,9 +169,14 @@ export default function Supplements({ onBack }: { onBack: () => void }) {
         );
       })}
       </div>
+      )}
       {!editing && <p className="small muted supp-foot">Bloods before and after the Tongkat Ali course: testosterone, ferritin, iron and vitamin D.</p>}
     </>
   );
+}
+
+function TickIcon() {
+  return <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>;
 }
 
 function ItemForm({ item, slot: slot0, busy, onSave, onCancel }: { item?: SupplementItem; slot: SlotId; busy: boolean; onSave: (v: { slot: SlotId; name: string; dose: string; benefit: string | null }) => void; onCancel: () => void }) {
