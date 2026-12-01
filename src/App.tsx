@@ -477,6 +477,20 @@ export default function App() {
         onTargets={() => go({ k: "targets" })}
         onMakeRecipe={(items) => go({ k: "recipe", recipe: null, items })}
         onTrends={() => go({ k: "nutrition" })}
+        addPanel={desktop ? (time, setTime) => (
+          <FoodAdd
+            key={foodDay}
+            docked={{ time, setTime }}
+            nutri={data.nutrition}
+            day={foodDay}
+            setNutri={setNutri}
+            onDone={() => {}}
+            onNewFood={(name, barcode) => go({ k: "food-edit", food: null, name, barcode })}
+            onEditFood={(f) => go({ k: "food-edit", food: f })}
+            onNewRecipe={() => go({ k: "recipe", recipe: null })}
+            onEditRecipe={(r) => go({ k: "recipe", recipe: r })}
+          />
+        ) : undefined}
       />
     );
   } else if (tab === "exercises" && desktop) {

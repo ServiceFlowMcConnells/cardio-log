@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from "react";
 import type { Food, LogEntry, NewEntry, NutritionData } from "../../lib/nutrition";
 import { UNIT_LABEL, addDays, addEntries, convertAmount, copyOf, deleteEntries, deleteEntry, fromYmd, hourOf, hourTime, ingredientsFrom, isTime, macrosFor, moveEntries, nowHour, perServing, scaleMacros, sumMacros, targetFor, todayYmd, updateEntry } from "../../lib/nutrition";
 import { HourPicker, MacroInputs, MacroLine, MacroSub, fmtG, fmtKcal, formKcal, macroForm, num, type MacroForm } from "./bits";
@@ -16,6 +16,8 @@ interface Props {
   onTargets: () => void;
   onMakeRecipe: (items: { food_id: string; grams: number }[]) => void;
   onTrends: () => void;
+  /** Laptop: the add-food panel docked beside the day, logging at the given time. */
+  addPanel?: (time: string, setTime: (t: string) => void) => ReactNode;
 }
 
 function dayTitle(d: string) {
@@ -61,7 +63,7 @@ function SearchBar({ onAdd, docked }: { onAdd: Props["onAdd"]; docked: boolean }
 
 const out_count = (rs: LogEntry[], nutri: NutritionData) => rs.reduce((a, e) => a + (nutri.recipes.find((r) => r.id === e.recipe_id)?.items.length ?? 0), 0);
 
-export default function FoodDay({ nutri, day, setDay, setNutri, onAdd, onTargets, onMakeRecipe, onTrends }: Props) {
+export default function FoodDay({ nutri, day, setDay, setNutri, onAdd, onTargets, onMakeRecipe, onTrends, addPanel }: Props) {
   const desktop = useDesktop();
   const [open, setOpen] = useState<string | null>(null);
   const [sel, setSel] = useState<Set<string>>(new Set());
@@ -153,6 +155,9 @@ export default function FoodDay({ nutri, day, setDay, setNutri, onAdd, onTargets
   const byHour = new Map<number, LogEntry[]>();
   for (const e of entries) byHour.set(hourOf(e.eaten_time), [...(byHour.get(hourOf(e.eaten_time)) ?? []), e]);
 
+  // Laptop: the hour the docked add panel logs at (an empty hour's "+ add" sets it)
+  const [addAt, setAddAt] = useState(() => (day === todayYmd() ? hourTime(new Date().getHours()) : "12:00"));
+  useEffect(() => { setAddAt(day === todayYmd() ? hourTime(new Date().getHours()) : "12:00"); }, [day]);
   const goDay = (d: string) => { setOpen(null); setSel(new Set()); setSheet(null); setCal(false); setDay(d); };
   const toggle = (ids: string[], on?: boolean) => {
     setOpen(null);
@@ -334,6 +339,61 @@ export default function FoodDay({ nutri, day, setDay, setNutri, onAdd, onTargets
       </section>
     );
   };
+  // Laptop: the day as a table, every hour a row; hours with food show their subtotal and the foods under it
+  const deskTable = () => {
+    const body: JSX.Element[] = [];
+    const nowLine = (h: number) => (
+      <tr key="now" className="ft-now"><td colSpan={9}>
+        <button ref={(el) => { nowRow.current = el; }} onClick={() => { setOpen(null); setAddAt(hourTime(h)); }}><span className="num">{String(nowH).padStart(2, "0")}:{String(new Date().getMinutes()).padStart(2, "0")} · now</span><i aria-hidden="true" /><span>+ Log</span></button>
+      </td></tr>
+    );
+    for (let h = first; h <= last; h++) {
+      const t = hourTime(h);
+      const list = byHour.get(h) ?? [];
+      if (!list.length) {
+        if (isToday && h === nowH) { body.push(nowLine(h)); continue; }
+        body.push(
+          <tr key={t} className={`ft-empty${addAt === t && !open ? " on" : ""}`} onClick={() => { setOpen(null); setAddAt(t); }} tabIndex={0} onKeyDown={(ev) => { if (ev.key === "Enter") { setOpen(null); setAddAt(t); } }} aria-label={`Log food at ${t}`}>
+            <td /><td className="num">{t}</td><td colSpan={7}>+ add</td>
+          </tr>,
+        );
+        continue;
+      }
+      const sub = sumMacros(list);
+      const allOn = list.every((e) => sel.has(e.id));
+      body.push(
+        <tr key={t} className="ft-hour">
+          <td><button className={`ft-check${allOn ? " on" : ""}`} role="checkbox" aria-checked={allOn} aria-label={`Select everything at ${t}`} onClick={() => toggle(list.map((e) => e.id))}><Check on={allOn} /></button></td>
+          <td className="num"><button className="ft-time" onClick={() => { setOpen(null); setAddAt(t); }} aria-label={`Log more at ${t}`}>{t}</button></td>
+          <td colSpan={2} />
+          <td className="r num">{fmtKcal(sub.kcal)}</td><td className="r num">{fmtG(sub.protein)}</td><td className="r num">{fmtG(sub.fat)}</td><td className="r num">{fmtG(sub.carbs)}</td><td />
+        </tr>,
+      );
+      for (const e of list) {
+        const on = sel.has(e.id);
+        body.push(
+          <tr key={e.id} className={`ft-item${on ? " sel" : ""}${open === e.id ? " open" : ""}`} onClick={() => { clearSel(); setOpen(open === e.id ? null : e.id); }}>
+            <td><button className={`ft-check${on ? " on" : ""}`} role="checkbox" aria-checked={on} aria-label={`Select ${e.name}`} onClick={(ev) => { ev.stopPropagation(); toggle([e.id]); }}><Check on={on} /></button></td>
+            <td />
+            <td className="ft-name">{e.name}</td>
+            <td className="muted">{amountText(e, nutri.foods)}</td>
+            <td className="r num">{fmtKcal(e.kcal)}</td><td className="r num">{fmtG(e.protein)}</td><td className="r num">{fmtG(e.fat)}</td><td className="r num">{fmtG(e.carbs)}</td>
+            <td className="r"><button className="ft-edit" aria-label={`Edit ${e.name}`} onClick={(ev) => { ev.stopPropagation(); clearSel(); setOpen(e.id); }}><PencilIcon /></button></td>
+          </tr>,
+        );
+      }
+      if (isToday && h === nowH) body.push(nowLine(h));
+    }
+    return (
+      <table className="dt food-table" aria-label={`Food on ${dayTitle(day)}`}>
+        <colgroup><col style={{ width: 34 }} /><col style={{ width: 64 }} /><col /><col style={{ width: "16%" }} /><col style={{ width: 64 }} /><col style={{ width: 52 }} /><col style={{ width: 52 }} /><col style={{ width: 52 }} /><col style={{ width: 40 }} /></colgroup>
+        <thead><tr><th /><th>Time</th><th>Food</th><th>Amount</th><th className="r">kcal</th><th className="r">P</th><th className="r">F</th><th className="r">C</th><th /></tr></thead>
+        <tbody>{body}</tbody>
+        <tfoot><tr><td /><td /><td>Day total</td><td /><td className="r num">{fmtKcal(total.kcal)}</td><td className="r num">{fmtG(total.protein)}</td><td className="r num">{fmtG(total.fat)}</td><td className="r num">{fmtG(total.carbs)}</td><td /></tr></tfoot>
+      </table>
+    );
+  };
+
   const rows: JSX.Element[] = [];
   if (sel.size > 0) {
     for (let h = first; h <= last; h++) rows.push(hourRow(h));
@@ -400,8 +460,15 @@ export default function FoodDay({ nutri, day, setDay, setNutri, onAdd, onTargets
       {desktop ? head : <div className="food-sticky">{head}{heroGone && <MacroBar total={total} target={target} onTop={() => window.scrollTo({ top: 0, behavior: "smooth" })} />}</div>}
       {!desktop && summary}
 
-      <div className="cols">
-        {desktop && <div className="col food-side">{summary}</div>}
+      <div className={`cols${desktop && addPanel ? " food-cols" : ""}`}>
+        {desktop && (
+          <div className="col food-side">
+            {summary}
+            {open && entries.some((e) => e.id === open)
+              ? <div className="panel list-panel ft-editor"><EntryEditor key={open} entry={entries.find((e) => e.id === open)!} nutri={nutri} setNutri={setNutri} onClose={() => setOpen(null)} /></div>
+              : addPanel?.(addAt, setAddAt)}
+          </div>
+        )}
 
         <div className={`col food-swipe${slide ? ` slide-${slide}` : ""}`} key={desktop ? undefined : day} onAnimationEnd={() => setSlide(null)} {...swipeHandlers}>
           {error && <p className="error">{error}</p>}
@@ -412,19 +479,19 @@ export default function FoodDay({ nutri, day, setDay, setNutri, onAdd, onTargets
               <button className="link small" onClick={undoDelete}>Undo</button>
             </div>
           )}
-          {desktop && <SearchBar onAdd={onAdd} docked={false} />}
+          {desktop && !addPanel && <SearchBar onAdd={onAdd} docked={false} />}
           {entries.length === 0 && yesterday.length > 0 && (
             <button className="btn ghost block" disabled={busy} onClick={copyDay} style={{ marginBottom: 10 }}>
               Copy everything from {isToday ? "yesterday" : "the day before"} ({fmtKcal(sumMacros(yesterday).kcal)} kcal)
             </button>
           )}
-          {entries.length > 0 && sel.size === 0 && (
+          {entries.length > 0 && sel.size === 0 && !(desktop && addPanel) && (
             <div className="food-help">
               <button className="note-why" aria-expanded={help} onClick={() => setHelp((h) => !h)}>{help ? "Hide tips" : "?"}</button>
               {help && <p className="muted small">Tap foods to select them: copy, move, remove or make a recipe. The pencil edits one; swipe left to delete. Tap an hour to log food at that time.</p>}
             </div>
           )}
-          <div className={`timeline${sel.size > 0 ? "" : " cards"}`}>{rows}</div>
+          {desktop && addPanel ? <div className="panel list-panel ft-wrap">{deskTable()}</div> : <div className={`timeline${sel.size > 0 ? "" : " cards"}`}>{rows}</div>}
         </div>
       </div>
 

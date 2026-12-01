@@ -1852,3 +1852,35 @@ select.input { appearance: auto; }
 .dt td.r { white-space: nowrap; }
 .dh-grid { grid-template-columns: minmax(0, 1.65fr) minmax(340px, 1fr); }
 @media (max-width: 1180px) { .dh-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* ===== Laptop Food: the day as a table, add panel docked on the right ===== */
+.desk .food-side { display: grid; gap: 14px; align-content: start; max-height: calc(100vh - 90px); overflow: auto; }
+.ft-wrap { padding: 0; overflow: hidden; }
+.food-table td { padding: 6px 10px; }
+.food-table th { padding: 8px 10px; }
+.food-table .ft-hour td { background: color-mix(in srgb, var(--ground) 55%, transparent); font-weight: 700; padding-top: 7px; padding-bottom: 7px; }
+.food-table .ft-time { border: 0; background: none; padding: 0; font: inherit; font-family: var(--display); font-size: 1rem; font-weight: 700; color: var(--ink); cursor: pointer; }
+.food-table .ft-time:hover { color: var(--signal); }
+.food-table .ft-item { cursor: pointer; }
+.food-table .ft-item:hover td { background: color-mix(in srgb, var(--ground) 45%, transparent); }
+.food-table .ft-item.sel td, .food-table .ft-item.open td { background: color-mix(in srgb, var(--signal) 8%, transparent); }
+.food-table .ft-name { font-weight: 600; white-space: normal; }
+.food-table .ft-empty td { color: var(--muted); padding-top: 3px; padding-bottom: 3px; border-bottom-style: dashed; cursor: pointer; font-size: 0.85rem; }
+.food-table .ft-empty td.num { font-family: var(--display); font-weight: 700; font-size: 0.95rem; }
+.food-table .ft-empty:hover td { color: var(--ink); background: color-mix(in srgb, var(--ground) 45%, transparent); }
+.food-table .ft-empty.on td { color: var(--signal); background: color-mix(in srgb, var(--signal) 6%, transparent); }
+.food-table .ft-now td { padding: 0; border-bottom: 0; }
+.food-table .ft-now button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 4px 10px; border: 0; background: none; color: var(--signal); font: inherit; font-weight: 700; font-size: 0.85rem; cursor: pointer; }
+.food-table .ft-now i { flex: 1; height: 2px; background: var(--signal); border-radius: 1px; }
+.ft-check, .ft-edit { border: 0; background: none; padding: 2px; color: var(--muted); cursor: pointer; display: inline-grid; place-items: center; }
+.ft-check:hover, .ft-edit:hover { color: var(--ink); }
+.ft-check.on { color: var(--ink); }
+.food-table tfoot td { font-weight: 700; background: color-mix(in srgb, var(--ground) 55%, transparent); }
+.food-dock-add { display: grid; gap: 10px; }
+.fda-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.fda-head h2 { font-size: 1.15rem; }
+.food-dock-add .amount-panel { padding: 0; border: 0; }
+.ft-editor { padding: 4px 0; }
+.desk .food-cols { grid-template-columns: minmax(0, 1.7fr) minmax(360px, 1fr); gap: 20px; }
+.desk .food-cols > .food-side { order: 2; position: sticky; top: 76px; }
+.ft-check svg { width: 18px; height: 18px; }

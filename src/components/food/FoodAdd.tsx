@@ -37,16 +37,21 @@ interface Props {
   onEditFood: (f: Food) => void;
   onNewRecipe: () => void;
   onEditRecipe: (r: Recipe) => void;
+  /** Laptop Food page: the add panel docked beside the day. No plate: each food logs straight away at this time. */
+  docked?: { time: string; setTime: (t: string) => void };
   preselect?: string | null; // a food id just created
   start?: "scan" | "quick" | "search"; // opened from a shortcut or the search bar: scanner, quick add, or typing
 }
 
 const dayName = (d: string) => (d === todayYmd() ? "Today" : fromYmd(d).toLocaleDateString("en-IE", { weekday: "long", day: "numeric", month: "short" }));
 
-export default function FoodAdd({ nutri, day, time: time0, setNutri, onDone, onNewFood, onEditFood, onNewRecipe, onEditRecipe, preselect, start }: Props) {
+export default function FoodAdd({ nutri, day, time: time0, setNutri, onDone, onNewFood, onEditFood, onNewRecipe, onEditRecipe, preselect, start, docked }: Props) {
   const desktop = useDesktop();
   const resume = saved && saved.day === day ? saved : null;
-  const [time, setTime] = useState(hourTime(Number((resume?.time ?? time0 ?? (day === todayYmd() ? nowHour() : "12:00")).slice(0, 2))));
+  const [ownTime, setOwnTime] = useState(hourTime(Number((resume?.time ?? time0 ?? (day === todayYmd() ? nowHour() : "12:00")).slice(0, 2))));
+  const time = docked ? docked.time : ownTime;
+  const setTime = docked ? docked.setTime : setOwnTime;
+  const [added, setAdded] = useState<string | null>(null);
   const [items, setItems] = useState<PlateItem[]>(resume?.items ?? []);
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState<Tab>("recent");
@@ -61,7 +66,7 @@ export default function FoodAdd({ nutri, day, time: time0, setNutri, onDone, onN
   const [scanReq, setScanReq] = useState(0);
   const [focusReq, setFocusReq] = useState(0);
 
-  useEffect(() => { saved = { day, time, items }; }, [day, time, items]);
+  useEffect(() => { if (!docked) saved = { day, time, items }; }, [day, time, items, docked]);
 
   useEffect(() => {
     if (!preselect) return;
@@ -91,6 +96,15 @@ export default function FoodAdd({ nutri, day, time: time0, setNutri, onDone, onN
   const allValid = items.length > 0 && items.every((it) => macrosOfItem(it) != null);
 
   const push = (it: Omit<PlateItem, "key">) => {
+    if (docked) {
+      // Docked on the laptop: log it now, no plate
+      setSel(null); setQuick(false);
+      logItems([{ ...it, key: `p${++seq}` }]).then(() => {
+        setAdded(`Added ${it.name} at ${time}`);
+        window.setTimeout(() => setAdded((a) => (a?.startsWith(`Added ${it.name}`) ? null : a)), 3000);
+      }).catch((e) => setError(e instanceof Error ? e.message : "Couldn't log that."));
+      return;
+    }
     setItems((xs) => [...xs, { ...it, key: `p${++seq}` }]);
     setSel(null);
     setQuick(false);
@@ -168,14 +182,27 @@ export default function FoodAdd({ nutri, day, time: time0, setNutri, onDone, onN
     setBusy(true);
     setError(null);
     try {
+      await logItems(items);
+      saved = null;
+      onDone();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Couldn't log that.");
+      setBusy(false);
+    }
+  }
+
+  /** Saves plate items as log entries at the chosen time (adopting database foods into yours first). */
+  async function logItems(list: PlateItem[]) {
+    const macrosOf = (it: PlateItem) => macrosOfItem(it);
+    {
       let foods = nutri.foods;
       const adopted: Food[] = [];
       const entries: NewEntry[] = [];
-      for (const it of items) {
+      for (const it of list) {
         const a = num(it.amount) ?? 1;
         const base = { eaten_on: day, eaten_time: time, name: it.name, amount: a, unit: it.kind === "quick" ? ("serving" as const) : it.unit };
         if (it.kind === "quick") { entries.push({ ...base, kind: "quick", food_id: null, recipe_id: null, ...scaleMacros(it.quick!, a) }); continue; }
-        if (it.kind === "recipe") { entries.push({ ...base, kind: "recipe", food_id: null, recipe_id: it.recipeId!, ...macrosOfItem(it)! }); continue; }
+        if (it.kind === "recipe") { entries.push({ ...base, kind: "recipe", food_id: null, recipe_id: it.recipeId!, ...macrosOf(it)! }); continue; }
         let f = it.foodId ? foods.find((x) => x.id === it.foodId) : undefined;
         if (!f && it.db) {
           f = await adoptFood(it.db, foods);
@@ -187,11 +214,6 @@ export default function FoodAdd({ nutri, day, time: time0, setNutri, onDone, onN
       }
       const added = await addEntries(entries);
       setNutri((n) => ({ ...n, foods: [...n.foods.filter((x) => !adopted.some((y) => y.id === x.id)), ...adopted], log: [...n.log, ...added] }));
-      saved = null;
-      onDone();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Couldn't log that.");
-      setBusy(false);
     }
   }
 
@@ -272,7 +294,7 @@ export default function FoodAdd({ nutri, day, time: time0, setNutri, onDone, onN
       onSetServing={sel.item.type === "food" ? setServing : undefined}
       item={sel.item}
       nutri={nutri}
-      actionLabel="Add to plate"
+      actionLabel={docked ? `Add at ${time}` : "Add to plate"}
       onAdd={(a, u) => addSelected(a, u)}
       onBack={() => setSel(null)}
       onEdit={sel.item.type === "recipe" ? () => onEditRecipe((sel.item as { recipe: Recipe }).recipe) : sel.item.id ? () => onEditFood(foodsById.get((sel.item as { id: string }).id)!) : undefined}
@@ -283,7 +305,7 @@ export default function FoodAdd({ nutri, day, time: time0, setNutri, onDone, onN
     <>
       {desktop && chips}
       <div style={desktop ? { marginTop: 12 } : undefined}>
-        <FoodSearch nutri={nutri} onPick={pick} query={query} setQuery={setQuery} autoFocus={desktop || start === "search"} onNewFood={onNewFood} autoScan={start === "scan"}
+        <FoodSearch nutri={nutri} onPick={pick} query={query} setQuery={setQuery} autoFocus={(desktop && !docked) || start === "search"} onNewFood={onNewFood} autoScan={start === "scan"}
           dock={desktop ? undefined : dock} scanRequest={scanReq} focusRequest={focusReq} onAdd={addPicked} onEditFood={onEditFood} onRemoveFood={removeFood} />
       </div>
       {!query.trim() && (
@@ -417,6 +439,20 @@ export default function FoodAdd({ nutri, day, time: time0, setNutri, onDone, onN
           </div>
         ) : null}
       </div>
+    );
+  }
+
+  if (docked) {
+    return (
+      <section className="panel food-dock-add" aria-label="Add food">
+        <div className="fda-head">
+          <h2>Add food</h2>
+          <HourPicker value={time} onChange={setTime} title={`Log at · ${dayName(day)}`} />
+        </div>
+        {added && <p className="ok small" role="status">{added}</p>}
+        {error && <p className="error">{error}</p>}
+        {picker}
+      </section>
     );
   }
 
