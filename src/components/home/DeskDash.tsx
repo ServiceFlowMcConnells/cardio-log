@@ -57,7 +57,8 @@ export function SessionTable({ data, hero, onOpen }: { data: AppData; hero: Hero
     const pr = coachExercise(ex, te.exercise_id,
       { sets: te.sets, rep_min: te.rep_min, rep_max: te.rep_max, target_rpe: te.target_rpe, progression: te.progression, on_stall: te.on_stall, increment_kg: te.increment_kg },
       workouts, templates, nowIso, opts);
-    const lastS = pr?.history.sessions.at(-1);
+    const hs = pr?.history.sessions ?? [];
+    const lastS = hs.length ? hs[hs.length - 1] : undefined;
     const work = lastS?.sets.filter((s) => s.set_type !== "warmup") ?? [];
     const top = work.reduce((b, s) => (s.weight_kg > (b?.weight_kg ?? -1) ? s : b), work[0]);
     return {
