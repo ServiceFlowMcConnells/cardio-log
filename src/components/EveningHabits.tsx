@@ -51,6 +51,7 @@ export default function EveningHabits({ data, onOpenDay }: { data: AppData; onOp
     splits.push({ label: name, yes: "Taken", no: "Not taken", test: (e) => { const s = e.stack.find((x) => x.id === id); return s ? s.taken : null; } });
   }
   const MIN = 5;
+  const counts = new Map<string, [number, number]>();
   const results = splits.map((sp) => {
     const yes: { score: number; sleep: number | null; mood: number | null }[] = [];
     const no: typeof yes = [];
@@ -60,6 +61,7 @@ export default function EveningHabits({ data, onOpenDay }: { data: AppData; onOp
       const t = sp.test(e, e.day);
       if (t === true) yes.push(m); else if (t === false) no.push(m);
     }
+    counts.set(sp.label, [yes.length, no.length]);
     if (yes.length < MIN || no.length < MIN) return null;
     const metric = (k: "score" | "sleep" | "mood") => {
       const a = yes.map((x) => x[k]).filter((v): v is number => v != null), b = no.map((x) => x[k]).filter((v): v is number => v != null);
@@ -91,7 +93,27 @@ export default function EveningHabits({ data, onOpenDay }: { data: AppData; onOp
 
       <section className="section panel prog-card">
         <h2>Evening habits and your next morning</h2>
-        {results.length === 0 ? <p className="small muted">Comparisons appear once there are at least 5 evenings on each side, each followed by a morning scan.</p> : (
+        {(() => {
+          // Comparisons still building: show how far along each of the main ones is
+          const pending = splits.slice(0, 4).filter((sp) => !results.some((r) => r.sp.label === sp.label));
+          if (!pending.length) return null;
+          return (
+            <div className="mpending">
+              <p className="small muted">Each comparison needs {MIN} evenings on each side, each followed by a morning scan. Tonight's check-in counts once tomorrow's scan is in.</p>
+              {pending.map((sp) => {
+                const [y, n] = counts.get(sp.label) ?? [0, 0];
+                return (
+                  <div key={sp.label} className="mp-row small">
+                    <strong>{sp.label}</strong>
+                    <span className={y >= MIN ? "ok" : "muted"}>{sp.yes} {Math.min(y, MIN)}/{MIN}</span>
+                    <span className={n >= MIN ? "ok" : "muted"}>{sp.no} {Math.min(n, MIN)}/{MIN}</span>
+                  </div>
+                );
+              })}
+            </div>
+          );
+        })()}
+        {results.length > 0 && (
           <div className="mlinks">
             {results.map((r) => (
               <div key={r.sp.label} className="mlink">

@@ -1934,3 +1934,7 @@ select.input { appearance: auto; }
 .comeback-prompt { margin-top: 10px; display: grid; gap: 6px; border-left: 3px solid var(--warn, #d9822b); }
 .comeback-prompt p { margin: 0; }
 .cp-btns { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.mpending { display: grid; gap: 6px; margin-bottom: 8px; }
+.mpending p { margin: 0 0 2px; }
+.mp-row { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr); gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
+.mp-row .ok { color: var(--good, #2f8f58); font-weight: 600; }
