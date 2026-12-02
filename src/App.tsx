@@ -25,6 +25,7 @@ import { loadPlanned } from "./lib/schedule";
 import type { Checkin } from "./lib/readiness";
 import { todaysCheckin } from "./lib/readiness";
 import { setIllnessData } from "./lib/illness";
+import { loadComebacks, setComebackWorkouts, useComebacks } from "./lib/comeback";
 import ReadinessScan from "./components/ReadinessScan";
 import type { Session, Settings } from "./lib/types";
 import { DEFAULT_SETTINGS } from "./lib/types";
@@ -115,6 +116,7 @@ export default function App() {
   const [auth, setAuth] = useState<AuthSession | null | undefined>(undefined);
   // Deload weeks: the coach, trends and charts read them; re-render when they change
   useDeloads();
+  useComebacks();
   const [data, setData] = useState<AppData>({ sessions: [], settings: DEFAULT_SETTINGS, exercises: [], templates: [], workouts: [], checkins: [], programs: [], activeProgramId: null, planned: [], plannedCardio: [], nutrition: EMPTY_NUTRITION, activity: [] });
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -221,6 +223,7 @@ export default function App() {
 
   setLegacyDeloadUntil(data.settings.deload_until);
   useEffect(() => { if (userId) void loadDeloads(true).catch(() => undefined); }, [userId]);
+  useEffect(() => { if (userId) void loadComebacks().catch(() => undefined); }, [userId]);
   // Android water widget: session, queued taps and today's total kept in step with the app
   const settingsRef = useRef(data.settings);
   settingsRef.current = data.settings;
@@ -251,6 +254,7 @@ export default function App() {
   };
   const { sessions, settings, exercises, templates, workouts, checkins } = data;
   setIllnessData(checkins, workouts); // sick days: what they do to today's session, and which sessions the coach ignores
+  setComebackWorkouts(workouts); // easing back in: which comeback session is next
   const today = todaysCheckin(checkins);
   // Starting a workout: scan first if there's no scan today
   const startWorkout = (base: Template | null) => {

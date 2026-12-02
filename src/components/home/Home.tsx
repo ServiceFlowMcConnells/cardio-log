@@ -20,6 +20,7 @@ import { inAndroidApp } from "../../lib/nativeTimer";
 import { todayYmd, addDays as addYmd } from "../../lib/nutrition";
 import { useDesktop } from "../../lib/desktop";
 import Chevrons from "../Chevrons";
+import ComebackCard from "./Comeback";
 import { FoodStats, FoodToday, RecentActivity, SessionTable, Trends } from "./DeskDash";
 import type { Session } from "../../lib/types";
 import { MODE_TEXT, isSickDay, sickRestDay, todayMode } from "../../lib/illness";
@@ -226,6 +227,7 @@ export default function Home({ data, onPreview, onPlan, goSettings, onScan, onSt
                   <span className="small muted">Pick your training days and the coach fills them in.</span>
                 </button>
               )}
+              <ComebackCard workouts={data.workouts} />
               {side}
               {showEveningCard(now) && <EveningCard done={evenings?.find((e) => e.day === today && isCompleted(e)) ?? null} onOpen={onEvening} />}
               <Trends data={data} onOpen={(m) => onProgress?.(m)} />
@@ -278,6 +280,7 @@ export default function Home({ data, onPreview, onPlan, goSettings, onScan, onSt
                 <span className="small muted">Pick your training days and the coach fills them in.</span>
               </button>
             )}
+            <ComebackCard workouts={data.workouts} />
             {showEveningCard(now) && <EveningCard done={evenings?.find((e) => e.day === today && isCompleted(e)) ?? null} onOpen={onEvening} />}
             {desktop && side}
           </div>

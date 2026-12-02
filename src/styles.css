@@ -1917,3 +1917,20 @@ select.input { appearance: auto; }
 .supp-table .st-item.sel td { background: color-mix(in srgb, var(--signal) 8%, transparent); }
 .supp-table .st-item .st-tools > * { opacity: 0.45; }
 .supp-table .st-item:hover .st-tools > *, .supp-table .st-item.sel .st-tools > * { opacity: 1; }
+
+/* Easing back in */
+.comeback-link { justify-self: start; text-align: left; color: var(--muted); }
+.comeback-card { display: grid; gap: 10px; }
+.comeback-card.on { border-left: 3px solid var(--deload); }
+.cb-top { display: grid; gap: 3px; }
+.cb-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.cb-btns { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; justify-content: flex-end; }
+.comeback-card.on .cb-btns { justify-content: flex-start; }
+.cb-ramp { list-style: none; margin: 0; padding: 0; display: flex; gap: 6px; flex-wrap: wrap; }
+.cb-ramp li { display: grid; justify-items: center; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; min-width: 58px; }
+.cb-ramp li .num, .cb-ramp li > span:first-child { font-weight: 700; }
+.cb-ramp li:last-child { border-style: dashed; }
+.comeback-strip { margin: 10px 0 0; padding: 8px 12px; border-radius: 10px; background: color-mix(in srgb, var(--deload) 12%, transparent); }
+.comeback-prompt { margin-top: 10px; display: grid; gap: 6px; border-left: 3px solid var(--warn, #d9822b); }
+.comeback-prompt p { margin: 0; }
+.cp-btns { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }

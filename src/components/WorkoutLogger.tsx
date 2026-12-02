@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { AppData } from "../App";
 import type { SetType, Template, WSet, Workout } from "../lib/strength";
 import {
-  MUSCLE_LABEL, SET_TYPE_LABEL, SET_TYPE_SHORT, bestE1rm, bestE1rmBefore, fmtKg, fmtTonnage, isConditioning,
+  MUSCLE_LABEL, SET_TYPE_LABEL, SET_TYPE_SHORT, bestE1rm, bestE1rmBefore, fmtKg, roundTo, fmtTonnage, isConditioning,
   pctChange, previousFor, volume, warmupRamp,
 } from "../lib/strength";
 import { toLocalInput } from "../lib/dates";
@@ -13,6 +13,7 @@ import type { Adjustment, Checkin } from "../lib/readiness";
 import { BAND_LABEL, adjustmentFor, latestPhase, lowReadinessCount } from "../lib/readiness";
 import type { Prescription } from "../lib/coach";
 import { STATUS_LABEL, STATUS_TONE, coachExercise, deloadActive, previousInRange } from "../lib/coach";
+import { comebackStepAt } from "../lib/comeback";
 import { deleteWorkout, saveWorkout } from "../lib/strengthData";
 import ExercisePicker from "./ExercisePicker";
 
@@ -179,6 +180,11 @@ export default function WorkoutLogger({ workout, template, data, onClose, onSave
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<null | "finish" | "discard" | "delete">(null);
+  // Easing back in: if a working set comes in above RPE 8, offer another 10% off or ending the session (once)
+  const comeback = isEdit ? null : comebackStepAt(draft.started_at, draft.id);
+  const [cbPrompt, setCbPrompt] = useState<null | { name: string; rpe: number }>(null);
+  const [cbAsked, setCbAsked] = useState(false);
+  const [cbScale, setCbScale] = useState(1);
   const exMap = useMemo(() => new Map(exercises.map((e) => [e.id, e])), [exercises]);
   const formula = settings.e1rm_formula;
   const inc = settings.weight_increment;
@@ -245,7 +251,8 @@ export default function WorkoutLogger({ workout, template, data, onClose, onSave
     const wi = ex.sets.slice(0, idx).filter((x) => x.set_type !== "warmup").length; // working-set index
     const goals = sug.presc?.reps ?? [];
     const perSet = sug.presc?.weights;
-    const wk = perSet ? perSet[wi] ?? perSet[perSet.length - 1] : sug.workingKg;
+    const wk0 = perSet ? perSet[wi] ?? perSet[perSet.length - 1] : sug.workingKg;
+    const wk = wk0 != null && cbScale < 1 ? roundTo(wk0 * cbScale, ex.plan?.increment_kg ?? inc, "nearest") : wk0;
     const weight = working && wk != null ? fmtKg(wk) : p ? fmtKg(p.weight_kg) : "";
     const goal = working ? goals[wi] ?? goals[goals.length - 1] : undefined;
     const reps = goal != null ? String(goal) : p ? String(p.reps) : working && ex.plan ? String(ex.plan.rep_min) : "";
@@ -274,6 +281,11 @@ export default function WorkoutLogger({ workout, template, data, onClose, onSave
         return;
       }
       setError(null);
+      const loggedRpe = Number(rpe);
+      if (comeback && !cbAsked && s.set_type !== "warmup" && rpe && loggedRpe > 8) {
+        setCbAsked(true);
+        setCbPrompt({ name: exMap.get(ex.exercise_id)?.name ?? "That set", rpe: loggedRpe });
+      }
       const planRest = ex.plan?.rest_sec ?? settings.default_rest_sec;
       // Warm-ups: ~1 min between them, up to 2 min after the last one before the first working set
       const nextIsWarmup = ex.sets[idx + 1]?.set_type === "warmup";
@@ -560,6 +572,20 @@ export default function WorkoutLogger({ workout, template, data, onClose, onSave
         </button>
       ))}
       {error && <p className="error panel" role="alert" style={{ marginTop: 10 }}>{error}</p>}
+      {comeback && !cbPrompt && (
+        <p className="comeback-strip small"><strong>Easing back in · {comeback.index} of {comeback.of}</strong> · about {Math.round(comeback.factor * cbScale * 100)}% of your last weights, stop by RPE {comeback.rpe}{cbScale < 1 ? " (10% off after a hard set)" : ""}.</p>
+      )}
+      {cbPrompt && (
+        <div className="panel comeback-prompt" role="alert">
+          <strong>{cbPrompt.name} came in at RPE {cbPrompt.rpe}.</strong>
+          <p className="small">On a comeback day that's a sign you're not fully recovered yet. Take another 10% off the rest of today's sets, or call it a day: a short session still counts.</p>
+          <div className="cp-btns">
+            <button className="btn primary" onClick={() => { setCbScale(0.9); setCbPrompt(null); }}>Take 10% off</button>
+            <button className="btn ghost" onClick={() => { setCbPrompt(null); void finish(); }}>End session</button>
+            <button className="link small" onClick={() => setCbPrompt(null)}>It's fine, keep going</button>
+          </div>
+        </div>
+      )}
 
       {draft.exercises.length === 0 && (
         <div className="empty" style={{ marginTop: 14 }}>

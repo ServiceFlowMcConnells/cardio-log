@@ -30,13 +30,14 @@ import type { Adjustment, Phase } from "./readiness";
 import { LOW_RUN, adjustedRpe, adjustedSets } from "./readiness";
 import { DELOAD, deloadToday, isDeloadAt } from "./deload";
 import { illnessLightToday, isIllWorkout, todayMode } from "./illness";
+import { comebackStepAt, isComebackWorkout } from "./comeback";
 
 /** Workouts outside deload weeks (deload sessions don't count towards progression or stalls). */
-export const outsideDeloads = (ws: Workout[]) => ws.filter((w) => !isDeloadAt(w.started_at) && !isIllWorkout(w)); // and sessions while unwell, or the easy one back
+export const outsideDeloads = (ws: Workout[]) => ws.filter((w) => !isDeloadAt(w.started_at) && !isIllWorkout(w) && !isComebackWorkout(w)); // and sessions while unwell, or the easy one back
 
 const DAY = 86400000;
 
-export type CoachStatus = "new" | "build_reps" | "add_weight" | "add_set" | "consolidate" | "reset" | "protect" | "recover" | "deload" | "easy" | "readiness_hold";
+export type CoachStatus = "new" | "build_reps" | "add_weight" | "add_set" | "consolidate" | "reset" | "protect" | "recover" | "deload" | "easy" | "readiness_hold" | "comeback";
 
 export const STATUS_LABEL: Record<CoachStatus, string> = {
   new: "Starting point",
@@ -50,11 +51,12 @@ export const STATUS_LABEL: Record<CoachStatus, string> = {
   deload: "Deload",
   readiness_hold: "Hold for readiness",
   easy: "Easy session",
+  comeback: "Easing back in",
 };
 // Tone for the status chip
 export const STATUS_TONE: Record<CoachStatus, "good" | "neutral" | "warn" | "bad"> = {
   new: "neutral", build_reps: "good", add_weight: "good", add_set: "neutral", consolidate: "neutral", reset: "warn",
-  protect: "bad", recover: "warn", deload: "warn", easy: "warn", readiness_hold: "warn",
+  protect: "bad", recover: "warn", deload: "warn", easy: "warn", readiness_hold: "warn", comeback: "warn",
 };
 
 export type Progression = "rep_range" | "fixed";
@@ -570,8 +572,24 @@ export function coachExercise(
   }
   if (bounce && status !== "deload" && status !== "easy" && status !== "recover" && status !== "new") why += bounce;
 
-  // Readiness load scaling (never up); deload/recover/new already set their own loads
-  if (adj && adj.loadFactor < 1 && weight != null && status !== "deload" && status !== "easy" && status !== "recover") {
+  // Easing back in after a break: a share of your last pre-break working weight, planned sets, capped effort.
+  // Comeback sessions are left out of the history above, so `last` is still your pre-break session.
+  const cb = comebackStepAt(before, excludeId);
+  if (cb && last && status !== "deload" && status !== "easy" && status !== "recover") {
+    const usual = Math.min(plan.rep_max, Math.max(plan.rep_min, Math.round(last.topReps.reduce((x, y) => x + y, 0) / last.topReps.length)));
+    status = "comeback";
+    weight = roundTo(last.top * cb.factor, inc, "nearest");
+    if (weight >= last.top && last.top > 0) weight = roundTo(last.top * cb.factor, inc, "down");
+    weights = undefined;
+    sets = plan.sets;
+    reps = Array(sets).fill(usual);
+    rpe = cb.rpe;
+    why = `Easing back in, session ${cb.index} of ${cb.of}: about ${Math.round(cb.factor * 100)}% of your last working weight (${fmtKg(last.top)} kg), your usual reps, and stop by RPE ${cb.rpe}. Strength holds well over a short break; it's work capacity that needs a session or two. This doesn't count towards progression${cb.index < cb.of ? "" : ", and next time picks up from your pre-break numbers"}. If the first set feels harder than RPE 8, take another 10% off or call it a day.`;
+    bounce = "";
+  }
+
+  // Readiness load scaling (never up); deload/recover/new/comeback already set their own loads
+  if (adj && adj.loadFactor < 1 && weight != null && status !== "deload" && status !== "easy" && status !== "recover" && status !== "comeback") {
     const scaled = roundTo(weight * adj.loadFactor, inc, "nearest");
     if (scaled < weight) {
       why += ` Readiness: ${fmtKg(weight)} → ${fmtKg(scaled)} kg today${weights ? " (the other sets scale the same)" : ""}.`;
