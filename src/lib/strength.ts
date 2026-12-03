@@ -90,6 +90,8 @@ export interface TemplateExercise {
   progression?: "rep_range" | "fixed";
   on_stall?: "preserve" | "reset";
   increment_kg?: number | null;
+  /** Single-bell work: reps are per side, and a round is the right side then the left */
+  per_side?: boolean;
 }
 
 export interface Template {
@@ -102,6 +104,28 @@ export interface Template {
   kind?: "strength" | "conditioning";
   rounds?: number | null;
   round_rest_sec?: number | null;
+  /** Conditioning format: rounds (with rest, optionally against a clock), EMOM or AMRAP */
+  format?: CircuitFormat;
+  /** Rounds: optional time limit; AMRAP: time cap; EMOM: total minutes */
+  time_cap_min?: number | null;
+  /** EMOM interval (seconds, default 60) */
+  interval_sec?: number | null;
+  /** EMOM with per-side exercises: one side per interval (R, L, R…) instead of both */
+  alternate_sides?: boolean;
+  /** Default bell for kettlebell conditioning */
+  bell_kg?: number | null;
+}
+export type CircuitFormat = "rounds" | "emom" | "amrap";
+/** What a timed conditioning session achieved, saved with the workout. */
+export interface CircuitResult {
+  format: CircuitFormat;
+  minutes: number | null;      // the clock (cap / EMOM length / rounds time limit)
+  interval_sec?: number | null;
+  rounds: number;              // completed rounds (EMOM: intervals completed)
+  missed?: number;             // EMOM intervals missed
+  extra_reps?: number;         // AMRAP reps into an unfinished round
+  bell_kg?: number | null;
+  elapsed_sec?: number | null; // how long it actually ran
 }
 export const isConditioning = (t: Pick<Template, "kind"> | null | undefined) => t?.kind === "conditioning";
 
@@ -128,6 +152,7 @@ export interface Workout {
   duration_min: number | null;
   notes: string | null;
   sets: WSet[];
+  circuit_result?: CircuitResult | null;
 }
 
 // ---------- %1RM tables ----------
@@ -603,4 +628,27 @@ export function warmupRamp(working: number, reps: number, opts: { equipment: Equ
   // Empty-bar start for barbell lifts heavy enough to need it
   if (equipment === "barbell" && out.length && out[0].kg > bar && working >= 60 && reps <= 8) out.unshift({ kg: bar, reps: 10 });
   return out;
+}
+
+// ---------- Timed conditioning ----------
+
+/** "12 rounds · 20 min · 16 kg", "EMOM 11/12 · 16 kg", "AMRAP 15: 9 rounds + 4 reps · 16 kg" */
+export function circuitLine(r: CircuitResult): string {
+  const kg = r.bell_kg ? ` · ${fmtKg(r.bell_kg)} kg` : "";
+  if (r.format === "emom") {
+    const total = r.minutes != null && r.interval_sec ? Math.round((r.minutes * 60) / r.interval_sec) : r.rounds + (r.missed ?? 0);
+    return `EMOM ${r.rounds}/${total}${kg}`;
+  }
+  if (r.format === "amrap") return `AMRAP ${r.minutes ?? "?"}: ${r.rounds} round${r.rounds === 1 ? "" : "s"}${r.extra_reps ? ` + ${r.extra_reps} reps` : ""}${kg}`;
+  return `${r.rounds} round${r.rounds === 1 ? "" : "s"}${r.minutes ? ` in ${r.minutes} min` : r.elapsed_sec ? ` in ${Math.round(r.elapsed_sec / 60)} min` : ""}${kg}`;
+}
+/** Rounds per minute of clock (AMRAP counts the extra reps as part of a round is ignored here). */
+export function circuitDensity(r: CircuitResult): number | null {
+  const sec = r.format === "rounds" && r.elapsed_sec ? r.elapsed_sec : r.minutes ? r.minutes * 60 : r.elapsed_sec ?? null;
+  return sec ? r.rounds / (sec / 60) : null;
+}
+/** Timed results for a template, newest first. */
+export function circuitHistory(templateId: string, workouts: Workout[]): (Workout & { circuit_result: CircuitResult })[] {
+  return workouts.filter((w): w is Workout & { circuit_result: CircuitResult } => w.template_id === templateId && w.circuit_result != null)
+    .sort((a, b) => b.started_at.localeCompare(a.started_at));
 }

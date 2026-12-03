@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import type { AppData } from "../App";
-import type { Template, TemplateExercise } from "../lib/strength";
+import type { CircuitFormat, Template, TemplateExercise } from "../lib/strength";
 import { MUSCLE_LABEL } from "../lib/strength";
 import type { OnStall, Plan, Progression } from "../lib/coach";
 import { STATUS_LABEL, coachExercise, incrementFor, ruleText } from "../lib/coach";
@@ -11,7 +11,7 @@ import ExercisePicker from "./ExercisePicker";
 
 interface Row {
   key: string; exercise_id: string; sets: string; rep_min: string; rep_max: string; target_rpe: string; rest: string; notes: string;
-  progression: Progression; on_stall: OnStall; incr: string;
+  progression: Progression; on_stall: OnStall; incr: string; per_side: boolean;
 }
 
 const uid = () => Math.random().toString(36).slice(2, 10);
@@ -20,6 +20,7 @@ const toRow = (e: TemplateExercise): Row => ({
   target_rpe: e.target_rpe != null ? String(e.target_rpe) : "", rest: e.rest_sec != null ? String(e.rest_sec) : "", notes: e.notes ?? "",
   progression: e.progression ?? (e.rep_min === e.rep_max ? "fixed" : "rep_range"), on_stall: e.on_stall ?? "preserve",
   incr: e.increment_kg != null ? String(e.increment_kg) : "",
+  per_side: e.per_side ?? false,
 });
 
 interface Props {
@@ -40,6 +41,11 @@ export default function TemplateEditor({ template, data, onClose, onSaved, onCre
   const cond = kind === "conditioning";
   const [rounds, setRounds] = useState(String(template?.rounds ?? Math.max(1, ...(template?.exercises ?? []).map((e) => e.sets), 6)));
   const [roundRest, setRoundRest] = useState(String(template?.round_rest_sec ?? 90));
+  const [format, setFormat] = useState<CircuitFormat>(template?.format ?? "rounds");
+  const [cap, setCap] = useState(template?.time_cap_min != null ? String(template.time_cap_min) : "");
+  const [interval, setIntervalSec] = useState(String(template?.interval_sec ?? 60));
+  const [alternate, setAlternate] = useState(template?.alternate_sides ?? true);
+  const [bell, setBell] = useState(template?.bell_kg != null ? String(template.bell_kg) : "");
   const [picking, setPicking] = useState(false);
   useBackHandler(picking, () => setPicking(false));
   const [busy, setBusy] = useState(false);
@@ -55,13 +61,18 @@ export default function TemplateEditor({ template, data, onClose, onSaved, onCre
     if (!rows.length) return setError("Add at least one exercise.");
     const out: TemplateExercise[] = [];
     const nRounds = Number(rounds), nRest = Number(roundRest);
+    const nCap = cap.trim() ? Number(cap) : null, nInt = Number(interval), nBell = bell.trim() ? Number(bell.replace(",", ".")) : null;
     if (cond) {
-      if (!Number.isInteger(nRounds) || nRounds < 1 || nRounds > 30) return setError("Rounds should be 1 to 30.");
-      if (!Number.isInteger(nRest) || nRest < 0 || nRest > 900) return setError("Rest between rounds should be 0 to 900 seconds.");
+      if (format !== "amrap" && (!Number.isInteger(nRounds) || nRounds < 1 || nRounds > 60)) return setError(format === "emom" ? "EMOM length should be 1 to 60 minutes." : "Rounds should be 1 to 60.");
+      if (format === "rounds" && (!Number.isInteger(nRest) || nRest < 0 || nRest > 900)) return setError("Rest between rounds should be 0 to 900 seconds (0 = as needed).");
+      if (format === "amrap" && (nCap == null || !Number.isInteger(nCap) || nCap < 1 || nCap > 120)) return setError("Set the AMRAP time cap, 1 to 120 minutes.");
+      if (format === "rounds" && nCap != null && (!Number.isInteger(nCap) || nCap < 1 || nCap > 120)) return setError("Time limit should be 1 to 120 minutes, or blank.");
+      if (format === "emom" && (!Number.isInteger(nInt) || nInt < 15 || nInt > 600)) return setError("EMOM interval should be 15 to 600 seconds.");
+      if (nBell != null && !(nBell > 0 && nBell <= 100)) return setError("Bell weight should be a number of kg, or blank.");
       for (const [i, r] of rows.entries()) {
         const reps = Number(r.rep_min);
         if (!Number.isInteger(reps) || reps < 1 || reps > 200) return setError(`${exMap.get(r.exercise_id)?.name ?? "Exercise"}: reps per round should be a whole number.`);
-        out.push({ exercise_id: r.exercise_id, position: i, sets: nRounds, rep_min: reps, rep_max: reps, target_rpe: null, rest_sec: 0, notes: r.notes || null, progression: "fixed", on_stall: "preserve", increment_kg: null });
+        out.push({ exercise_id: r.exercise_id, position: i, sets: format === "amrap" ? 1 : nRounds, rep_min: reps, rep_max: reps, target_rpe: null, rest_sec: 0, notes: r.notes || null, progression: "fixed", on_stall: "preserve", increment_kg: null, per_side: r.per_side });
       }
     }
     for (const [i, r] of (cond ? [] : rows).entries()) {
@@ -82,7 +93,11 @@ export default function TemplateEditor({ template, data, onClose, onSaved, onCre
     setBusy(true);
     setError(null);
     try {
-      await saveTemplate({ id: template?.id, name, notes, exercises: out, kind, rounds: cond ? nRounds : null, round_rest_sec: cond ? nRest : null });
+      await saveTemplate({
+        id: template?.id, name, notes, exercises: out, kind,
+        rounds: cond && format !== "amrap" ? nRounds : null, round_rest_sec: cond && format === "rounds" ? nRest : null,
+        format, time_cap_min: format === "emom" ? Math.ceil((nRounds * nInt) / 60) : nCap, interval_sec: format === "emom" ? nInt : null, alternate_sides: format === "emom" && alternate, bell_kg: nBell,
+      });
       onSaved();
     } catch (e) {
       setError(e instanceof Error ? `Couldn't save: ${e.message}` : "Couldn't save.");
@@ -107,7 +122,7 @@ export default function TemplateEditor({ template, data, onClose, onSaved, onCre
         onClose={() => setPicking(false)}
         onCreated={onCreatedExercise}
         onPick={(ids) => {
-          setRows((r) => [...r, ...ids.map((id) => ({ key: uid(), exercise_id: id, sets: "3", rep_min: "8", rep_max: "10", target_rpe: "8", rest: "", notes: "", progression: "rep_range" as Progression, on_stall: "preserve" as OnStall, incr: "" }))]);
+          setRows((r) => [...r, ...ids.map((id) => ({ key: uid(), exercise_id: id, sets: "3", rep_min: "8", rep_max: "10", target_rpe: "8", rest: "", notes: "", progression: "rep_range" as Progression, on_stall: "preserve" as OnStall, incr: "", per_side: false }))]);
           setPicking(false);
         }}
       />
@@ -131,11 +146,36 @@ export default function TemplateEditor({ template, data, onClose, onSaved, onCre
         </div>
         {cond && (
           <>
-            <div className="grid c2">
-              <label className="field"><span>Rounds</span><input className="input" inputMode="numeric" value={rounds} onChange={(e) => setRounds(e.target.value)} /></label>
-              <label className="field"><span>Rest between rounds (seconds)</span><input className="input" inputMode="numeric" value={roundRest} onChange={(e) => setRoundRest(e.target.value)} /></label>
+            <div className="seg" role="group" aria-label="Format">
+              {(["rounds", "emom", "amrap"] as CircuitFormat[]).map((f) => (
+                <button key={f} className={format === f ? "on" : ""} aria-pressed={format === f} onClick={() => setFormat(f)}>{f === "rounds" ? "Rounds" : f.toUpperCase()}</button>
+              ))}
             </div>
-            <p className="muted small">Each round is one set of every exercise below, back to back with no rest, then the rest before the next round. You tick off whole rounds. Conditioning counts zero towards weekly set targets; the planner notes it for fatigue instead.</p>
+            {format === "rounds" && (
+              <div className="grid c3">
+                <label className="field"><span>Rounds (target)</span><input className="input" inputMode="numeric" value={rounds} onChange={(e) => setRounds(e.target.value)} /></label>
+                <label className="field"><span>Rest (sec, 0 = as needed)</span><input className="input" inputMode="numeric" value={roundRest} onChange={(e) => setRoundRest(e.target.value)} /></label>
+                <label className="field"><span>Time limit (min, optional)</span><input className="input" inputMode="numeric" value={cap} placeholder="e.g. 20" onChange={(e) => setCap(e.target.value)} /></label>
+              </div>
+            )}
+            {format === "emom" && (
+              <div className="grid c3">
+                <label className="field"><span>Intervals</span><input className="input" inputMode="numeric" value={rounds} onChange={(e) => setRounds(e.target.value)} /></label>
+                <label className="field"><span>Every (seconds)</span><input className="input" inputMode="numeric" value={interval} onChange={(e) => setIntervalSec(e.target.value)} /></label>
+                <label className="field check"><input type="checkbox" checked={alternate} onChange={(e) => setAlternate(e.target.checked)} /><span>Per-side moves: one side per interval</span></label>
+              </div>
+            )}
+            {format === "amrap" && (
+              <div className="grid c2">
+                <label className="field"><span>Time cap (minutes)</span><input className="input" inputMode="numeric" value={cap} placeholder="e.g. 15" onChange={(e) => setCap(e.target.value)} /></label>
+              </div>
+            )}
+            <label className="field" style={{ maxWidth: 220 }}><span>Bell / weight (kg, optional)</span><input className="input" inputMode="decimal" value={bell} placeholder="e.g. 16" onChange={(e) => setBell(e.target.value)} /></label>
+            <p className="muted small">{format === "rounds"
+              ? "Each round is one set of every exercise below, back to back, then the rest. With a time limit, the clock runs and you count the rounds you get done."
+              : format === "emom"
+                ? "A round starts at the top of every interval; the rest of the interval is your rest. The timer beeps each interval and you tap when the round is done."
+                : "As many rounds as possible before the cap. Tap each round; at the end, add any reps into an unfinished round."} Conditioning counts zero towards weekly set targets.</p>
           </>
         )}
         <label className="field">
@@ -172,7 +212,8 @@ export default function TemplateEditor({ template, data, onClose, onSaved, onCre
                 </span>
               </div>
               <div className="grid c2">
-                <label className="field"><span>Reps per round</span><input className="input" inputMode="numeric" value={r.rep_min} onChange={(e) => upd(r.key, { rep_min: e.target.value, rep_max: e.target.value })} /></label>
+                <label className="field"><span>{r.per_side ? "Reps per side" : "Reps per round"}</span><input className="input" inputMode="numeric" value={r.rep_min} onChange={(e) => upd(r.key, { rep_min: e.target.value, rep_max: e.target.value })} /></label>
+                <label className="field check"><input type="checkbox" checked={r.per_side} onChange={(e) => upd(r.key, { per_side: e.target.checked })} /><span>Each side (right, then left)</span></label>
                 <label className="field"><span>Note</span><input className="input" value={r.notes} placeholder="e.g. 16 kg bell" onChange={(e) => upd(r.key, { notes: e.target.value })} /></label>
               </div>
             </div>

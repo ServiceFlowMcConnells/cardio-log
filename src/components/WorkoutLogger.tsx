@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { AppData } from "../App";
-import type { SetType, Template, WSet, Workout } from "../lib/strength";
+import type { CircuitFormat, SetType, Template, WSet, Workout } from "../lib/strength";
 import {
   MUSCLE_LABEL, SET_TYPE_LABEL, SET_TYPE_SHORT, bestE1rm, bestE1rmBefore, fmtKg, roundTo, fmtTonnage, isConditioning,
   pctChange, previousFor, volume, warmupRamp,
@@ -16,14 +16,15 @@ import { STATUS_LABEL, STATUS_TONE, coachExercise, deloadActive, previousInRange
 import { comebackStepAt } from "../lib/comeback";
 import { deleteWorkout, saveWorkout } from "../lib/strengthData";
 import ExercisePicker from "./ExercisePicker";
+import TimedCircuit, { isTimed, newTimer, resultOf, type TimerState } from "./TimedCircuit";
 
 interface Plan {
   sets: number; rep_min: number; rep_max: number; target_rpe: number | null; rest_sec: number | null; notes: string | null;
-  progression?: "rep_range" | "fixed"; on_stall?: "preserve" | "reset"; increment_kg?: number | null;
+  progression?: "rep_range" | "fixed"; on_stall?: "preserve" | "reset"; increment_kg?: number | null; per_side?: boolean;
 }
 const planOf = (te: Template["exercises"][number]): Plan => ({
   sets: te.sets, rep_min: te.rep_min, rep_max: te.rep_max, target_rpe: te.target_rpe, rest_sec: te.rest_sec, notes: te.notes,
-  progression: te.progression, on_stall: te.on_stall, increment_kg: te.increment_kg,
+  progression: te.progression, on_stall: te.on_stall, increment_kg: te.increment_kg, per_side: te.per_side,
 });
 interface LSet { key: string; set_type: SetType; weight: string; reps: string; rpe: string; done: boolean }
 interface LExercise { key: string; exercise_id: string; plan: Plan | null; sets: LSet[]; /** Swapped in during this workout (the template keeps the original) */ swappedFrom?: string }
@@ -46,7 +47,9 @@ interface Draft {
   checkinSoreness?: number | null;
   useAdj?: boolean;
   /** Conditioning: rounds of every exercise back to back, then `rest` seconds; ticked off a round at a time */
-  circuit?: { rounds: number; rest: number } | null;
+  circuit?: { rounds: number; rest: number; format?: CircuitFormat; capSec?: number | null; intervalSec?: number; alternate?: boolean } | null;
+  /** Timed conditioning (EMOM, AMRAP, rounds against a clock): the clock and each round's tap */
+  timer?: TimerState | null;
 }
 
 const DRAFT_KEY = "cardio-log:workout-draft";
@@ -81,7 +84,11 @@ function parse(s: string): number | null {
 const emptySet = (type: SetType = "working"): LSet => ({ key: uid(), set_type: type, weight: "", reps: "", rpe: "", done: false });
 
 function fromTemplate(t: Template | null, checkin: Checkin | null, setsFor: (te: Template["exercises"][number]) => number): Draft {
-  const circuit = t && isConditioning(t) ? { rounds: t.rounds ?? Math.max(1, ...t.exercises.map((e) => e.sets)), rest: t.round_rest_sec ?? 90 } : null;
+  const circuit = t && isConditioning(t) ? {
+    rounds: t.rounds ?? Math.max(1, ...t.exercises.map((e) => e.sets)), rest: t.round_rest_sec ?? 90,
+    format: t.format ?? "rounds", capSec: t.time_cap_min ? t.time_cap_min * 60 : null, intervalSec: t.interval_sec ?? 60, alternate: t.alternate_sides ?? false,
+  } : null;
+  const timed = isTimed(circuit);
   return {
     circuit,
     checkin_id: checkin?.id ?? null,
@@ -97,8 +104,9 @@ function fromTemplate(t: Template | null, checkin: Checkin | null, setsFor: (te:
       key: uid(),
       exercise_id: te.exercise_id,
       plan: planOf(te),
-      sets: Array.from({ length: circuit ? circuit.rounds : setsFor(te) }, () => emptySet()),
+      sets: timed ? [] : Array.from({ length: circuit ? circuit.rounds : setsFor(te) }, () => emptySet()),
     })),
+    timer: timed ? newTimer(t?.bell_kg ?? null) : null,
     restEnd: null,
     restTotal: 0,
   };
@@ -378,7 +386,10 @@ export default function WorkoutLogger({ workout, template, data, onClose, onSave
     setBusy(true);
     setError(null);
     try {
-      const id = await saveWorkout({ id: draft.id, template_id: draft.template_id, checkin_id: draft.checkin_id ?? null, load_factor: isEdit ? undefined : adj && !draft.circuit ? adj.loadFactor : 1, program_id: draft.program_id ?? null, program_step: draft.program_step ?? null, name: draft.name, started_at: started, duration_min: duration, notes: draft.notes, sets: c.sets });
+      const cr = !isEdit && draft.timer && draft.circuit && isTimed(draft.circuit)
+        ? resultOf({ format: draft.circuit.format ?? "rounds", capSec: draft.circuit.capSec ?? null, intervalSec: draft.circuit.intervalSec ?? 60, rounds: draft.circuit.rounds, alternate: draft.circuit.alternate ?? false }, draft.timer)
+        : undefined;
+      const id = await saveWorkout({ id: draft.id, template_id: draft.template_id, checkin_id: draft.checkin_id ?? null, load_factor: isEdit ? undefined : adj && !draft.circuit ? adj.loadFactor : 1, program_id: draft.program_id ?? null, program_step: draft.program_step ?? null, name: draft.name, started_at: started, duration_min: duration, notes: draft.notes, sets: c.sets, ...(cr ? { circuit_result: cr } : {}) });
       // Done the program's next workout: move the rotation on (A → B → A …)
       const prog = !isEdit && draft.program_id != null && draft.program_step != null ? data.programs.find((p) => p.id === draft.program_id) : null;
       if (prog) await setNextStep(prog.id, advance(prog, draft.program_step!)).catch(() => {});
@@ -442,6 +453,30 @@ export default function WorkoutLogger({ workout, template, data, onClose, onSave
       }),
     }));
   }
+  // ---- Timed conditioning: each tap logs one set of every exercise at the bell in use ----
+  const timedCfg = circuit && isTimed(circuit) && draft.timer ? {
+    format: circuit.format ?? "rounds", capSec: circuit.capSec ?? null, intervalSec: circuit.intervalSec ?? 60, rounds: circuit.rounds, alternate: circuit.alternate ?? false,
+  } : null;
+  const setTimer = (fn: (t: TimerState) => TimerState) => update((d) => (d.timer ? { ...d, timer: fn(d.timer) } : d));
+  const timedRound = (tap: { k: number; at: number; side?: "R" | "L"; kg: number }) => update((d) => ({
+    ...d,
+    timer: d.timer ? { ...d.timer, bell: tap.kg, taps: [...d.timer.taps, tap] } : d.timer,
+    exercises: d.exercises.map((e) => {
+      const per = e.plan?.per_side ?? false;
+      const reps = (e.plan?.rep_min ?? 0) * (per && !tap.side ? 2 : 1); // per-side reps: both sides in a round, one side when alternating
+      return { ...e, sets: [...e.sets, { ...emptySet(), weight: fmtKg(tap.kg), reps: String(reps), done: true }] };
+    }),
+  }));
+  const timedUndo = () => update((d) => ({
+    ...d,
+    timer: d.timer ? { ...d.timer, taps: d.timer.taps.slice(0, -1) } : d.timer,
+    exercises: d.exercises.map((e) => ({ ...e, sets: e.sets.slice(0, -1) })),
+  }));
+  const timedMoves = draft.exercises.map((e) => {
+    const name = (exMap.get(e.exercise_id)?.name ?? "Exercise").replace(/^Kettlebell /i, "").replace(/ \(.*\)$/, "");
+    return `${e.plan?.rep_min ?? ""} ${name.toLowerCase()}`;
+  }).join(" · ");
+
   const undoRound = () => update((d) => ({ ...d, restEnd: null, exercises: d.exercises.map((e) => ({ ...e, sets: e.sets.map((x, i) => (i === roundsDone - 1 ? { ...x, done: false } : x)) })) }));
   const addRound = () => update((d) => ({ ...d, circuit: d.circuit ? { ...d.circuit, rounds: d.circuit.rounds + 1 } : d.circuit, exercises: d.exercises.map((e) => ({ ...e, sets: [...e.sets, emptySet()] })) }));
   const setRoundVal = (ek: string, field: "weight" | "reps", v: string) => updEx(ek, (e) => {
@@ -521,7 +556,7 @@ export default function WorkoutLogger({ workout, template, data, onClose, onSave
               <span>
                 <span className="clock running">{fmtClock(now - new Date(draft.started_at).getTime())}</span>
                 <span className="small" style={{ display: "block", opacity: 0.8, marginTop: 4 }}>
-                  {circuit ? `Round ${Math.min(roundsDone + 1, totalRounds)} of ${totalRounds}, ${roundsDone} done` : `${doneCount} working set${doneCount === 1 ? "" : "s"}, ${fmtTonnage(liveVolume)}`}
+                  {timedCfg && draft.timer ? `${draft.timer.taps.length} ${timedCfg.format === "emom" ? `of ${timedCfg.rounds} done` : `round${draft.timer.taps.length === 1 ? "" : "s"}`}` : circuit ? `Round ${Math.min(roundsDone + 1, totalRounds)} of ${totalRounds}, ${roundsDone} done` : `${doneCount} working set${doneCount === 1 ? "" : "s"}, ${fmtTonnage(liveVolume)}`}
                 </span>
               </span>
               <button className="btn primary" onClick={finish} disabled={busy}>{busy ? "Saving…" : "Finish"}</button>
@@ -572,7 +607,7 @@ export default function WorkoutLogger({ workout, template, data, onClose, onSave
         </button>
       ))}
       {error && <p className="error panel" role="alert" style={{ marginTop: 10 }}>{error}</p>}
-      {comeback && !cbPrompt && (
+      {comeback && !cbPrompt && !draft.circuit && (
         <p className="comeback-strip small"><strong>Easing back in · {comeback.index} of {comeback.of}</strong> · about {Math.round(comeback.factor * cbScale * 100)}% of your last weights, stop by RPE {comeback.rpe}{cbScale < 1 ? " (10% off after a hard set)" : ""}.</p>
       )}
       {cbPrompt && (
@@ -593,7 +628,11 @@ export default function WorkoutLogger({ workout, template, data, onClose, onSave
         </div>
       )}
 
-      {circuit && draft.exercises.length > 0 && (
+      {timedCfg && draft.timer && draft.exercises.length > 0 && (
+        <TimedCircuit cfg={timedCfg} timer={draft.timer} setTimer={setTimer} perSide={draft.exercises.some((e) => e.plan?.per_side)} moves={timedMoves}
+          onRound={timedRound} onUndo={timedUndo} onFinish={finish} busy={busy} />
+      )}
+      {circuit && !timedCfg && draft.exercises.length > 0 && (
         <section className="circuit panel">
           <div className="circuit-head">
             <h2>{roundsDone >= totalRounds ? "All rounds done" : `Round ${roundsDone + 1} of ${totalRounds}`}</h2>

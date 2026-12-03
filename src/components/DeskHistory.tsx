@@ -3,7 +3,7 @@ import type { AppData } from "../App";
 import type { Session } from "../lib/types";
 import { MACHINE_LABEL } from "../lib/types";
 import type { Workout } from "../lib/strength";
-import { PR_LABEL, fmtKg, isWorking, setsByExercise, volume, workoutIntensity, workoutPrs } from "../lib/strength";
+import { PR_LABEL, circuitLine, fmtKg, isWorking, setsByExercise, volume, workoutIntensity, workoutPrs } from "../lib/strength";
 import { formatDay, formatTime } from "../lib/dates";
 import { sessionMinutes, settingsSummary, zoneFor, zoneStatus } from "../lib/calc";
 import DataTable from "./desk/DataTable";
@@ -40,7 +40,7 @@ export default function DeskHistory({ data, inView, onOpenSession, onOpenWorkout
     ...workouts.map((w) => {
       const v = volume(w.sets);
       const ex = setsByExercise(w).size;
-      return { id: `w${w.id}`, at: w.started_at, kind: "lift" as const, name: w.name, minutes: w.duration_min, load: v || null, detail: `${ex} exercise${ex === 1 ? "" : "s"} · ${w.sets.filter(isWorking).length} sets`, intensity: workoutIntensity(w, all, settings.e1rm_formula), prs: workoutPrs(w, all, settings.e1rm_formula).count, w };
+      return { id: `w${w.id}`, at: w.started_at, kind: "lift" as const, name: w.name, minutes: w.duration_min, load: v || null, detail: w.circuit_result ? circuitLine(w.circuit_result) : `${ex} exercise${ex === 1 ? "" : "s"} · ${w.sets.filter(isWorking).length} sets`, intensity: workoutIntensity(w, all, settings.e1rm_formula), prs: workoutPrs(w, all, settings.e1rm_formula).count, w };
     }),
     ...sessions.map((s) => ({
       id: `s${s.id}`, at: s.performed_at, kind: "cardio" as const,
@@ -110,6 +110,7 @@ function WorkoutDetail({ w, names, data }: { w: Workout; names: Map<string, stri
   const intensity = workoutIntensity(w, data.workouts, data.settings.e1rm_formula);
   return (
     <>
+      {w.circuit_result && <p className="circ-line"><strong>{circuitLine(w.circuit_result)}</strong></p>}
       <div className="sp-stats">
         <span><strong className="num">{tonnes(volume(w.sets))}</strong><span className="small muted">volume</span></span>
         <span><strong className="num">{w.sets.filter(isWorking).length}</strong><span className="small muted">working sets</span></span>

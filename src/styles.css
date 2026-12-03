@@ -1938,3 +1938,34 @@ select.input { appearance: auto; }
 .mpending p { margin: 0 0 2px; }
 .mp-row { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr); gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
 .mp-row .ok { color: var(--good, #2f8f58); font-weight: 600; }
+.field.check { display: flex; flex-direction: row; align-items: center; gap: 8px; align-self: end; min-height: 44px; }
+.field.check input { width: 20px; height: 20px; accent-color: var(--ink); }
+
+/* Timed conditioning */
+.timed { display: grid; gap: 12px; margin-top: 12px; }
+.tc-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.tc-bell { display: flex; align-items: center; gap: 6px; }
+.tc-bell .input { width: 70px; min-height: 36px; text-align: center; }
+.tc-clock { display: flex; align-items: baseline; gap: 12px; }
+.tc-big { font-family: var(--display); font-weight: 700; font-size: 4rem; line-height: 1; letter-spacing: 0.01em; }
+.tc-bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.tc-bar i { display: block; height: 100%; background: var(--signal); transition: width 0.25s linear; }
+.tc-dots { display: flex; flex-wrap: wrap; gap: 5px; }
+.tc-dots i { width: 18px; height: 18px; border-radius: 5px; border: 1.5px solid var(--line); }
+.tc-dots i.d { background: var(--ink); border-color: var(--ink); }
+.tc-dots i.m { background: color-mix(in srgb, var(--signal) 18%, transparent); border-color: var(--signal); }
+.tc-dots i.n { border-color: var(--signal); box-shadow: 0 0 0 2px color-mix(in srgb, var(--signal) 30%, transparent); }
+.tc-now { display: grid; gap: 2px; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--ground) 70%, transparent); text-align: center; }
+.tc-now strong { font-size: 1.15rem; }
+.tc-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.tc-stats > span { display: grid; gap: 1px; }
+.tc-stats strong { font-size: 1.35rem; }
+.tc-actions { display: flex; justify-content: center; gap: 18px; flex-wrap: wrap; }
+.tc-result { margin: 0; font-size: 1.05rem; }
+.circ-line { margin: 2px 0 6px; }
+.circ-res { display: grid; gap: 6px; margin: 6px 0 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.cr-table { width: 100%; border-collapse: collapse; }
+.cr-table td { padding: 3px 0; border-bottom: 1px solid var(--line); }
+.cr-table td.r { text-align: right; }
+.cr-bars { display: flex; align-items: flex-end; gap: 3px; height: 36px; }
+.cr-bars i { flex: 1; background: var(--ink); opacity: 0.8; border-radius: 2px 2px 0 0; }

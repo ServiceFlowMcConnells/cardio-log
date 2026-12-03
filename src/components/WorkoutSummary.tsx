@@ -1,7 +1,7 @@
 import { isDeloadAt } from "../lib/deload";
 import type { AppData } from "../App";
 import type { Workout } from "../lib/strength";
-import { SET_TYPE_LABEL, compareWorkout, e1rm, fmtKg, fmtTonnage, pctChange } from "../lib/strength";
+import { SET_TYPE_LABEL, compareWorkout, e1rm, fmtKg, fmtTonnage, pctChange , circuitDensity, circuitLine } from "../lib/strength";
 import { formatDay, formatTime } from "../lib/dates";
 import { Delta } from "./WorkoutLogger";
 import { BAND_LABEL, adjustmentFor, bandFor, latestPhase, lowReadinessCount } from "../lib/readiness";
@@ -36,6 +36,8 @@ export default function WorkoutSummary({ workoutId, data, onDone, onEdit }: Prop
   };
   // What the coach asked for going into this workout, and what it wants next time
   const coachFor = (id: string) => {
+    // Conditioning circuits are tracked by rounds, not coached set by set
+    if (tpl?.kind === "conditioning" || w.circuit_result) return { before: null, next: null };
     const before = coachExercise(exMap.get(id), id, planOf(id), workouts, data.templates, w.started_at,
       { ...coachOpts, adj: checkin ? adjustmentFor(checkin) : null, deload: isDeloadAt(w.started_at), excludeId: w.id, phase: latestPhase(data.checkins.filter((c) => c.checked_at <= w.started_at)), lowRun: lowReadinessCount(data.checkins, new Date(w.started_at).getTime()) });
     const next = coachExercise(exMap.get(id), id, planOf(id), workouts, data.templates, new Date(Date.now() + 1000).toISOString(),
@@ -55,6 +57,7 @@ export default function WorkoutSummary({ workoutId, data, onDone, onEdit }: Prop
           <p className="muted small">
             {formatDay(d)}, {formatTime(d)}{w.duration_min != null ? `, ${Math.round(w.duration_min)} min` : ""}
           </p>
+          {w.circuit_result && <p className="circ-line" style={{ marginTop: 4 }}><strong>{circuitLine(w.circuit_result)}</strong>{circuitDensity(w.circuit_result) != null ? <span className="muted small"> · {circuitDensity(w.circuit_result)!.toFixed(2)} rounds/min</span> : null}</p>}
           {checkin && <p className="small" style={{ marginTop: 4 }}><span className={`ready-score xs band-${bandFor(checkin.score)}`}>{checkin.score}</span> Readiness: {BAND_LABEL[bandFor(checkin.score)].toLowerCase()}</p>}
         </div>
         <button className="btn ghost" onClick={() => onEdit(w)}>Edit</button>

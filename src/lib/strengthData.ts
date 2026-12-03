@@ -1,6 +1,6 @@
 import { supabase } from "./supabase";
 import { saveWeight, ymd } from "./nutrition";
-import type { Exercise, Template, TemplateExercise, WSet, Workout } from "./strength";
+import type { CircuitFormat, CircuitResult, Exercise, Template, TemplateExercise, WSet, Workout } from "./strength";
 import type { Checkin } from "./readiness";
 
 const num = (v: unknown): number | null => (v === null || v === undefined || v === "" ? null : Number(v));
@@ -46,13 +46,14 @@ function teRow(r: Row): TemplateExercise {
     progression: (r.progression as TemplateExercise["progression"]) ?? "rep_range",
     on_stall: (r.on_stall as TemplateExercise["on_stall"]) ?? "preserve",
     increment_kg: num(r.increment_kg),
+    per_side: Boolean(r.per_side),
   };
 }
 
 export async function loadTemplates(): Promise<Template[]> {
   const { data, error } = await supabase
     .from("workout_templates")
-    .select("id, name, notes, position, created_at, kind, rounds, round_rest_sec, template_exercises(*)")
+    .select("id, name, notes, position, created_at, kind, rounds, round_rest_sec, format, time_cap_min, interval_sec, alternate_sides, bell_kg, template_exercises(*)")
     .order("position")
     .order("created_at");
   if (error) throw error;
@@ -64,12 +65,21 @@ export async function loadTemplates(): Promise<Template[]> {
     kind: t.kind === "conditioning" ? "conditioning" : "strength",
     rounds: num(t.rounds),
     round_rest_sec: num(t.round_rest_sec),
+    format: t.format === "emom" || t.format === "amrap" ? t.format : "rounds",
+    time_cap_min: num(t.time_cap_min),
+    interval_sec: num(t.interval_sec),
+    alternate_sides: Boolean(t.alternate_sides),
+    bell_kg: num(t.bell_kg),
     exercises: ((t.template_exercises as Row[]) ?? []).map(teRow).sort((a, b) => a.position - b.position),
   }));
 }
 
-export async function saveTemplate(t: { id?: string; name: string; notes: string; exercises: TemplateExercise[]; kind?: "strength" | "conditioning"; rounds?: number | null; round_rest_sec?: number | null }): Promise<string> {
-  const head = { name: t.name.trim(), notes: t.notes.trim() || null, updated_at: new Date().toISOString(), ...(t.kind ? { kind: t.kind, rounds: t.rounds ?? null, round_rest_sec: t.round_rest_sec ?? null } : {}) };
+export async function saveTemplate(t: { id?: string; name: string; notes: string; exercises: TemplateExercise[]; kind?: "strength" | "conditioning"; rounds?: number | null; round_rest_sec?: number | null; format?: CircuitFormat; time_cap_min?: number | null; interval_sec?: number | null; alternate_sides?: boolean; bell_kg?: number | null }): Promise<string> {
+  const head = {
+    name: t.name.trim(), notes: t.notes.trim() || null, updated_at: new Date().toISOString(),
+    ...(t.kind ? { kind: t.kind, rounds: t.rounds ?? null, round_rest_sec: t.round_rest_sec ?? null } : {}),
+    ...(t.kind === "conditioning" ? { format: t.format ?? "rounds", time_cap_min: t.time_cap_min ?? null, interval_sec: t.interval_sec ?? null, alternate_sides: t.alternate_sides ?? false, bell_kg: t.bell_kg ?? null } : {}),
+  };
   let id = t.id;
   if (id) {
     const { error } = await supabase.from("workout_templates").update(head).eq("id", id);
@@ -86,7 +96,7 @@ export async function saveTemplate(t: { id?: string; name: string; notes: string
     const rows = t.exercises.map((e, i) => ({
       template_id: tid, exercise_id: e.exercise_id, position: i, sets: e.sets, rep_min: e.rep_min, rep_max: e.rep_max,
       target_rpe: e.target_rpe, rest_sec: e.rest_sec, notes: e.notes?.trim() || null,
-      progression: e.progression ?? "rep_range", on_stall: e.on_stall ?? "preserve", increment_kg: e.increment_kg ?? null,
+      progression: e.progression ?? "rep_range", on_stall: e.on_stall ?? "preserve", increment_kg: e.increment_kg ?? null, per_side: e.per_side ?? false,
     }));
     const { error } = await supabase.from("template_exercises").insert(rows);
     if (error) throw error;
@@ -120,7 +130,7 @@ function setRow(r: Row): WSet {
 export async function loadWorkouts(): Promise<Workout[]> {
   const { data, error } = await supabase
     .from("workouts")
-    .select("id, template_id, checkin_id, load_factor, program_id, program_step, name, started_at, duration_min, notes, workout_sets(*)")
+    .select("id, template_id, checkin_id, load_factor, program_id, program_step, name, started_at, duration_min, notes, circuit_result, workout_sets(*)")
     .order("started_at", { ascending: false });
   if (error) throw error;
   return (data ?? []).map((w: Row) => ({
@@ -134,12 +144,13 @@ export async function loadWorkouts(): Promise<Workout[]> {
     started_at: w.started_at as string,
     duration_min: num(w.duration_min),
     notes: (w.notes as string) ?? null,
+    circuit_result: (w.circuit_result as CircuitResult | null) ?? null,
     sets: ((w.workout_sets as Row[]) ?? []).map(setRow).sort((a, b) => a.exercise_position - b.exercise_position || a.set_number - b.set_number),
   }));
 }
 
-export async function saveWorkout(w: { id?: string; template_id: string | null; checkin_id: string | null; load_factor?: number; program_id?: string | null; program_step?: number | null; name: string; started_at: string; duration_min: number | null; notes: string; sets: WSet[] }): Promise<string> {
-  const head = { template_id: w.template_id, checkin_id: w.checkin_id, program_id: w.program_id ?? null, program_step: w.program_step ?? null, name: w.name.trim() || "Workout", started_at: w.started_at, duration_min: w.duration_min, notes: w.notes.trim() || null, ...(w.load_factor != null ? { load_factor: w.load_factor } : {}) };
+export async function saveWorkout(w: { id?: string; template_id: string | null; checkin_id: string | null; load_factor?: number; program_id?: string | null; program_step?: number | null; name: string; started_at: string; duration_min: number | null; notes: string; sets: WSet[]; circuit_result?: CircuitResult | null }): Promise<string> {
+  const head = { ...(w.circuit_result !== undefined ? { circuit_result: w.circuit_result } : {}), template_id: w.template_id, checkin_id: w.checkin_id, program_id: w.program_id ?? null, program_step: w.program_step ?? null, name: w.name.trim() || "Workout", started_at: w.started_at, duration_min: w.duration_min, notes: w.notes.trim() || null, ...(w.load_factor != null ? { load_factor: w.load_factor } : {}) };
   let id = w.id;
   if (id) {
     const { error } = await supabase.from("workouts").update(head).eq("id", id);

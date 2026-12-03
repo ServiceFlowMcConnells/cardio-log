@@ -1,3 +1,4 @@
+import CircuitResults from "./CircuitResults";
 import type { AppData } from "../App";
 import type { Template } from "../lib/strength";
 import { formatDay } from "../lib/dates";
@@ -18,6 +19,15 @@ interface Props {
   onEditProgram: (p: Program | null) => void;
   onPlan: () => void;
   onExercises: () => void;
+}
+
+/** "Rounds · 20 min · rest as needed · 16 kg", "EMOM 12 × 1:00", "AMRAP 15 min" */
+export function formatLine(t: Template): string {
+  const kg = t.bell_kg ? ` · ${t.bell_kg} kg` : "";
+  if (t.format === "emom") { const iv = t.interval_sec ?? 60; return `EMOM · ${t.rounds ?? 0} × ${Math.floor(iv / 60)}:${String(iv % 60).padStart(2, "0")}${t.alternate_sides ? " · alternate sides" : ""}${kg}`; }
+  if (t.format === "amrap") return `AMRAP · ${t.time_cap_min ?? 0} min${kg}`;
+  const rest = t.round_rest_sec ? `${Math.floor(t.round_rest_sec / 60)}:${String(t.round_rest_sec % 60).padStart(2, "0")} rest` : "rest as needed";
+  return `Conditioning · ${t.time_cap_min ? `as many of ${t.rounds ?? 0} rounds in ${t.time_cap_min} min` : `${t.rounds ?? t.exercises[0]?.sets ?? 0} rounds`} · ${rest}${kg}`;
 }
 
 export default function Train({ data, onLogCardio, onStart, onResume, onEditTemplate, onChanged, onOpenExercise, onEditProgram, onPlan, onExercises }: Props) {
@@ -71,15 +81,16 @@ export default function Train({ data, onLogCardio, onStart, onResume, onEditTemp
                   <h3>{t.name}</h3>
                   <button className="link small" onClick={() => onEditTemplate(t)}>Edit</button>
                 </div>
-                {t.kind === "conditioning" && <p className="small muted" style={{ margin: "-2px 0 4px" }}>Conditioning · {t.rounds ?? t.exercises[0]?.sets ?? 0} rounds · {Math.floor((t.round_rest_sec ?? 0) / 60)}:{String((t.round_rest_sec ?? 0) % 60).padStart(2, "0")} rest</p>}
+                {t.kind === "conditioning" && <p className="small muted" style={{ margin: "-2px 0 4px" }}>{formatLine(t)}</p>}
                 <ul className="tpl-list">
                   {t.exercises.map((e, i) => (
                     <li key={i}>
-                      {t.kind === "conditioning" ? `${e.rep_min} ×` : `${e.sets} × ${e.rep_min === e.rep_max ? e.rep_min : `${e.rep_min}–${e.rep_max}`}`} {exMap.get(e.exercise_id)?.name ?? "Exercise"}
+                      {t.kind === "conditioning" ? `${e.rep_min}${e.per_side ? "/side" : ""} ×` : `${e.sets} × ${e.rep_min === e.rep_max ? e.rep_min : `${e.rep_min}–${e.rep_max}`}`} {exMap.get(e.exercise_id)?.name ?? "Exercise"}
                       {e.target_rpe ? <span className="muted"> @ RPE {e.target_rpe}</span> : null}
                     </li>
                   ))}
                 </ul>
+                {t.kind === "conditioning" && <CircuitResults template={t} workouts={workouts} limit={3} />}
                 <div className="tpl-foot">
                   <span className="muted small">{last ? `Last done ${formatDay(new Date(last.started_at))}` : "Not done yet"}</span>
                   {desktop ? null : (

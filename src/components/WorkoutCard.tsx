@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { E1rmFormula, Exercise, Workout } from "../lib/strength";
-import { PR_LABEL, fmtKg, isWorking, setsByExercise, workoutIntensity, workoutPrs } from "../lib/strength";
+import { PR_LABEL, circuitLine, fmtKg, isWorking, setsByExercise, workoutIntensity, workoutPrs } from "../lib/strength";
 import { formatDay, formatTime } from "../lib/dates";
 
 interface Props { workout: Workout; exercises: Exercise[]; workouts: Workout[]; formula: E1rmFormula; onOpen: (w: Workout) => void }
@@ -23,6 +23,7 @@ export default function WorkoutCard({ workout: w, exercises, workouts, formula, 
           </span>
         )}
       </div>
+      {w.circuit_result && <p className="circ-line"><strong>{circuitLine(w.circuit_result)}</strong></p>}
       {groups.map(([id, sets]) => {
         const work = sets.filter(isWorking);
         const top = work.reduce<null | (typeof work)[number]>((a, s) => (!a || s.weight_kg > a.weight_kg || (s.weight_kg === a.weight_kg && s.reps > a.reps) ? s : a), null);
