@@ -11,7 +11,6 @@ import { deloadToday } from "../../lib/deload";
 import { plannedRemaining } from "../../lib/cardioPlan";
 import { emptyWeek, groupByWeek, zoneFor } from "../../lib/calc";
 import { weekKey } from "../../lib/dates";
-import { dailyQuote } from "../../lib/quotes";
 import { applyTweaks, estimateMinutes, hasTweaks, loadTweaks } from "../../lib/tweaks";
 import { WATER_AMOUNTS, addWater, deleteWater, litres, localDate, totalOn, useWater } from "../../lib/hydration";
 import type { WaterEntry } from "../../lib/hydration";
@@ -135,7 +134,6 @@ export default function Home({ data, onPreview, onPlan, goSettings, onScan, onSt
   const doneToday = workouts.filter((w) => sameDay(w, today));
   const restToday = !planned.some((p) => p.planned_on === today && tpl(p.template_id)) && !doneToday.length;
   const sick = todayMode(workouts);
-  const kicker = sick?.mode === "rest" ? "Sick day" : doneToday.length ? "Done today" : hero && hero.date === today ? "Today" : restToday ? "Rest day" : hero ? hero.label : "Today";
 
   return (
     <div className={`home${deload ? " deload" : ""}`}>
@@ -236,17 +234,12 @@ export default function Home({ data, onPreview, onPlan, goSettings, onScan, onSt
               <LowReadiness checkins={data.checkins} />
               <FoodToday data={data} onOpen={() => onFood?.()} />
               <RecentActivity data={data} onWorkout={onOpenWorkout} onSession={(x) => onOpenSession?.(x)} />
-              <p className="dh-quote"><span className="kicker">{kicker}</span>{dailyQuote(now)}</p>
             </div>
           </div>
         </div>
       ) : (
       <div className="home-grid">
           <div className="home-main">
-            <section className="quote-card">
-              <span className="kicker">{kicker}</span>
-              <p className="quote">{dailyQuote(now)}</p>
-            </section>
   
             {sick && MODE_TEXT[sick.reason][sick.mode] && (
               <div className={`sick-strip ${sick.mode}`} role="status">
