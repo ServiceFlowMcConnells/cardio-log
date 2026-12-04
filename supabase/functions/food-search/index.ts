@@ -48,11 +48,30 @@ function toFood(p: P) {
   };
 }
 
+// Text search: Search-a-licious (search.openfoodfacts.org; the country field is `countries` since Dec 2026,
+// it was `countries_tags`) first; if that's down or erroring, the classic
+// world.openfoodfacts.org search. Each request gives up after a few seconds so one slow service can't hang the app.
 async function search(q: string, country: string, size: number): Promise<P[]> {
-  const url = `https://search.openfoodfacts.org/search?q=${encodeURIComponent(`${q} countries_tags:"en:${country}"`)}&page_size=${size}&langs=en&fields=${FIELDS}`;
-  const r = await fetch(url, { headers: { "User-Agent": UA } });
-  if (!r.ok) throw new Error(`search ${r.status}`);
-  return ((await r.json()).hits ?? []) as P[];
+  try {
+    const url = `https://search.openfoodfacts.org/search?q=${encodeURIComponent(`${q} countries:"en:${country}"`)}&page_size=${size}&langs=en&fields=${FIELDS}`;
+    const r = await fetch(url, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(6000) });
+    if (!r.ok) throw new Error(`search-a-licious ${r.status}`);
+    const hits = ((await r.json()).hits ?? []) as P[];
+    return hits;
+  } catch (e) {
+    console.error(`food-search: ${e instanceof Error ? e.message : e} (${country}); trying the classic search`);
+    return legacy(q, country, size);
+  }
+}
+
+async function legacy(q: string, country: string, size: number): Promise<P[]> {
+  const params = new URLSearchParams({
+    search_terms: q, search_simple: "1", action: "process", json: "1", page_size: String(size), fields: FIELDS,
+    tagtype_0: "countries", tag_contains_0: "contains", tag_0: country,
+  });
+  const r = await fetch(`https://world.openfoodfacts.org/cgi/search.pl?${params}`, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(9000) });
+  if (!r.ok) { console.error(`food-search: classic search ${r.status} (${country})`); throw new Error(`classic search ${r.status}`); }
+  return ((await r.json()).products ?? []) as P[];
 }
 
 Deno.serve(async (req) => {
@@ -79,6 +98,7 @@ Deno.serve(async (req) => {
     }
     return Response.json({ results }, { headers: cors });
   } catch (e) {
+    console.error(`food-search failed: ${e instanceof Error ? e.message : e}`);
     return Response.json({ error: String(e instanceof Error ? e.message : e) }, { status: 502, headers: cors });
   }
 });
