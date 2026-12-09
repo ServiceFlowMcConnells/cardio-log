@@ -36,13 +36,13 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --ground: #151515;
-    --panel: #232323;
-    --ink: #f2f2f2;
-    --muted: #9d9d9d;
-    --line: #353535;
-    --belt: #0d0d0d;
-    --belt-tick: #2c2c2c;
+    --ground: #13171c;
+    --panel: #1f242b;
+    --ink: #f0f2f4;
+    --muted: #97a0aa;
+    --line: #2f353e;
+    --belt: #0b0e11;
+    --belt-tick: #262c33;
     --signal: #e5202e;
     --signal-ink: #ffffff;
     --tread: #5b9be6;
@@ -50,7 +50,7 @@
     --lift: #3cbfc6;
     --in: #3cc293;
     --over: #ec6c5f;
-    --under: #9a9a9a;
+    --under: #929ba5;
     --danger: #f2877e;
     --mob: #f0a050;
     --pr: #f2b544;
