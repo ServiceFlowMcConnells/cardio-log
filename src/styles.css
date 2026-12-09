@@ -1976,3 +1976,24 @@ body.has-live { --live-h: 48px; }
 @keyframes lb-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) { .live-bar .lb-dot { animation: none; } }
 body.kb-open .live-bar:not(.desk) { display: none; }
+
+/* ---------- Dashboard without the weekly planner ---------- */
+.home-weekline { margin: 6px 0 14px; font-size: 0.88rem; color: var(--muted); }
+.home-weekline b { color: var(--ink); font-weight: 600; }
+.hero-tag { justify-self: start; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: var(--pr); background: color-mix(in srgb, var(--pr) 16%, transparent); padding: 3px 8px; border-radius: 6px; }
+.home .hero-card { min-height: 0; }
+.home-status { margin: 10px 2px 0; color: var(--pr); font-weight: 600; }
+.home-adjust { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; column-gap: 10px; width: 100%; margin-top: 12px; background: var(--panel); border: 0; border-radius: 14px; padding: 12px 14px; color: var(--ink); font: inherit; text-align: left; }
+.home-adjust svg { grid-row: 1 / 3; color: var(--muted); }
+.home-adjust .ha-t { font-weight: 600; }
+.home-adjust .ha-s { grid-column: 2; font-size: 0.8rem; color: var(--muted); }
+.home-adjust .ha-c { grid-column: 3; grid-row: 1 / 3; color: var(--muted); font-size: 1.2rem; }
+.adj-sheet .sheet-body { padding-top: 10px; }
+.adj-opt { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 10px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-top: 8px; }
+.adj-opt.on { border-color: var(--deload); background: color-mix(in srgb, var(--deload) 10%, transparent); }
+.adj-opt .adj-t { font-weight: 700; }
+.adj-opt .adj-s { grid-column: 1; font-size: 0.8rem; color: var(--muted); }
+.adj-opt > button { grid-column: 2; grid-row: 1 / 3; }
+.adj-btn { min-height: 38px; padding: 6px 12px; }
+.adj-h { margin: 18px 0 4px; font-size: 1rem; }
+.adj-sheet .comeback-link { display: inline-block; margin-top: 4px; }

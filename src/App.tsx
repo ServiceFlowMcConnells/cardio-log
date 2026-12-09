@@ -3,7 +3,7 @@ import { loadPlannedCardio } from "./lib/cardioPlan";
 import { loadDeloads, setLegacyDeloadUntil, useDeloads } from "./lib/deload";
 import { startWidgetSync, widgetSettingsChanged } from "./lib/widget";
 import { writeWaterToHealth } from "./lib/health";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useMemo } from "react";
 import { useHistoryTrap } from "./lib/backNav";
 import { DesktopContext, useDesktopMedia } from "./lib/desktop";
 import { setWeekStart } from "./lib/dates";
@@ -110,7 +110,11 @@ export default function App() {
   // Deload weeks: the coach, trends and charts read them; re-render when they change
   useDeloads();
   useComebacks();
-  const [data, setData] = useState<AppData>({ sessions: [], settings: DEFAULT_SETTINGS, exercises: [], templates: [], workouts: [], checkins: [], programs: [], activeProgramId: null, planned: [], plannedCardio: [], nutrition: EMPTY_NUTRITION, activity: [] });
+  const [raw, setData] = useState<AppData>({ sessions: [], settings: DEFAULT_SETTINGS, exercises: [], templates: [], workouts: [], checkins: [], programs: [], activeProgramId: null, planned: [], plannedCardio: [], nutrition: EMPTY_NUTRITION, activity: [] });
+  // The weekly planner is shelved unless turned on in Settings: planned days are kept but nothing uses them
+  const [plannerOn, setPlannerOnState] = useState(() => { try { return localStorage.getItem("rlntls:planner") === "on"; } catch { return false; } });
+  const setPlannerOn = (on: boolean) => { setPlannerOnState(on); try { localStorage.setItem("rlntls:planner", on ? "on" : "off"); } catch { /* private mode */ } };
+  const data = useMemo(() => (plannerOn ? raw : { ...raw, planned: [], plannedCardio: [] }), [raw, plannerOn]);
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("week");
@@ -410,12 +414,15 @@ export default function App() {
         onBack={() => home()}
         activity={data.activity}
         onSynced={reloadActivity}
+        plannerOn={plannerOn}
+        onPlanner={setPlannerOn}
       />
     );
   } else if (tab === "week") {
     body = (
       <Home
         data={data}
+        planner={plannerOn}
         onPreview={(h) => (desktop ? setDeskPreview((cur) => (cur && cur.template.id === h.template.id && cur.date === h.date ? null : h)) : go({ k: "preview", hero: h }))}
         onOpenWorkout={(w) => go({ k: "summary", workoutId: w.id })}
         onPlan={() => go({ k: "plan" })}
@@ -571,7 +578,7 @@ export default function App() {
       <DesktopContext.Provider value={true}>
         <DeskRangeContext.Provider value={{ range: deskRange, setRange: setDeskRange }}>
           <div className={`desk-shell${sideCollapsed ? " side-collapsed" : ""}`}>
-            <Sidebar active={deskActive} onNav={onNav} email={auth.user.email ?? ""} collapsed={sideCollapsed}
+            <Sidebar active={deskActive} onNav={onNav} email={auth.user.email ?? ""} collapsed={sideCollapsed} hidePlan={!plannerOn}
               onToggle={() => setSideCollapsed((c) => { try { localStorage.setItem("rlntls:side-collapsed", c ? "0" : "1"); } catch { /* private mode */ } return !c; })} />
             <div className="desk-main">
               <TopBar crumbs={crumbs} showRange={showRange} tabs={tabs}
@@ -617,7 +624,7 @@ export default function App() {
   ];
   const links = [
     { key: "train", label: "Programs and templates", icon: ShortcutIcons.programs, onClick: () => home("train") },
-    { key: "plan", label: "Plan my week", icon: ShortcutIcons.plan, onClick: () => go({ k: "plan" }) },
+    ...(plannerOn ? [{ key: "plan", label: "Plan my week", icon: ShortcutIcons.plan, onClick: () => go({ k: "plan" }) }] : []),
     { key: "trends", label: "Nutrition trends", icon: ShortcutIcons.trends, onClick: () => { setTab("food"); go({ k: "nutrition" }); } },
     { key: "library", label: "Exercise library", icon: ShortcutIcons.library, onClick: () => home("exercises") },
   ];

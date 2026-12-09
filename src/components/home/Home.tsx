@@ -19,7 +19,8 @@ import { inAndroidApp } from "../../lib/nativeTimer";
 import { todayYmd, addDays as addYmd } from "../../lib/nutrition";
 import { useDesktop } from "../../lib/desktop";
 import Chevrons from "../Chevrons";
-import ComebackCard from "./Comeback";
+import AdjustSheet from "./AdjustSheet";
+import { comebackNow } from "../../lib/comeback";
 import { FoodStats, FoodToday, RecentActivity, SessionTable, Trends } from "./DeskDash";
 import type { Session } from "../../lib/types";
 import { MODE_TEXT, isSickDay, sickRestDay, todayMode } from "../../lib/illness";
@@ -41,6 +42,8 @@ interface Props {
   onFood?: () => void;
   onProgress?: (m: "strength" | "weight" | "body") => void;
   onOpenSession?: (s: Session) => void;
+  /** The weekly planner is shelved unless turned on in Settings */
+  planner?: boolean;
 }
 
 const sameDay = (w: Workout, d: string) => ymd(new Date(w.started_at)) === d;
@@ -70,10 +73,9 @@ export function heroSession(data: AppData, today = ymd(new Date())): HeroSession
     const t = tpl(next.template_id)!;
     return { template: t, date: next.planned_on, label: dayWord(next.planned_on, today), sub: programSub(t) };
   }
-  if (!doneToday) {
-    const up = nextUp(data);
-    if (up) return { template: up.template, date: restToday ? addDaysYmd(today, 1) : today, label: "Next up", sub: up.program && up.step != null ? `${up.program.name} · workout ${String.fromCharCode(65 + up.step)} of ${up.program.steps.length}` : null };
-  }
+  // Nothing planned: the next workout in your program (tomorrow's, once today's is done or today is a rest day)
+  const up = nextUp(data);
+  if (up) return { template: up.template, date: restToday || doneToday ? addDaysYmd(today, 1) : today, label: "Next up", sub: up.program && up.step != null ? `${up.program.name} · workout ${String.fromCharCode(65 + up.step)} of ${up.program.steps.length}` : null };
   return null;
 }
 
@@ -95,7 +97,8 @@ function FitName({ text, className = "hero-name" }: { text: string; className?: 
   return <span ref={ref} className={className}>{text}</span>;
 }
 
-export default function Home({ data, onPreview, onPlan, goSettings, onScan, onSteps, onCardio, onOpenWorkout, side, onFood, onProgress, onOpenSession }: Props) {
+export default function Home({ data, onPreview, onPlan, goSettings, onScan, onSteps, onCardio, onOpenWorkout, side, onFood, onProgress, onOpenSession, planner = false }: Props) {
+  const [adjust, setAdjust] = useState(false);
   const desktop = useDesktop();
   const today = ymd(new Date());
   const now = new Date();
@@ -131,6 +134,26 @@ export default function Home({ data, onPreview, onPlan, goSettings, onScan, onSt
   const doneToday = workouts.filter((w) => sameDay(w, today));
   const restToday = !planned.some((p) => p.planned_on === today && tpl(p.template_id)) && !doneToday.length;
   const sick = todayMode(workouts);
+  // What's different about the next session, shown on its card instead of separate notices
+  const cb = comebackNow();
+  const heroTag = deload ? "Deload week" : cb ? `Easing back in · ${cb.index} of ${cb.of}` : sick?.mode === "rest" ? (sick.reason === "fever_clear" ? "Rest today after a fever" : "Rest today: unwell") : sick?.mode === "light" ? "Easy session" : sick?.mode === "normal" && sick.reason === "sick" ? "Full session, easy cardio" : null;
+  // This week in one line (when the planner is off)
+  const cardioStart = startOfWeek(now);
+  const cardioWeek = groupByWeek(data.sessions, zoneFor(data.settings)).get(weekKey(cardioStart)) ?? emptyWeek(cardioStart);
+  const weekLine = (
+    <p className="home-weekline">
+      <b>This week</b> · {D === 0 ? "no strength sessions yet" : `${D} strength session${D === 1 ? "" : "s"}`} · {Math.round(cardioWeek.minutes)} of {data.settings.weekly_target_min} min cardio
+    </p>
+  );
+  const adjustBtn = (
+    <button type="button" className="home-adjust" onClick={() => setAdjust(true)}>
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>
+      <span className="ha-t">Adjust training</span>
+      <span className="ha-s">{deload ? "Deload on until Sunday" : cb ? `Easing back in, session ${cb.index} of ${cb.of}` : "Deload week, ease back in"}</span>
+      <span className="ha-c" aria-hidden="true">›</span>
+    </button>
+  );
+  const sheet = <AdjustSheet open={adjust} onClose={() => setAdjust(false)} workouts={data.workouts} plannerOn={planner} />;
 
   return (
     <div className={`home${deload ? " deload" : ""}`}>
@@ -140,9 +163,9 @@ export default function Home({ data, onPreview, onPlan, goSettings, onScan, onSt
           <span className="small muted">{now.toLocaleDateString("en-IE", { weekday: "long", day: "numeric", month: "long" })}</span>
         </div>
         <div className="home-icons">
-          <button className="icon-btn" onClick={onPlan} aria-label="Edit plan" title="Edit plan">
+          {planner && <button className="icon-btn" onClick={onPlan} aria-label="Edit plan" title="Edit plan">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15.5" rx="2.5" /><path d="M3.5 10h17M8 3v4M16 3v4M9.5 15.5l1.8 1.8 3.4-3.6" /></svg>
-          </button>
+          </button>}
           {!desktop && (
             <button className="icon-btn" onClick={goSettings} aria-label="Settings" title="Settings">
               <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></svg>
@@ -151,6 +174,7 @@ export default function Home({ data, onPreview, onPlan, goSettings, onScan, onSt
         </div>
       </div>
 
+      {!planner ? weekLine : (
       <section className="home-week" aria-label="This week">
         <div className="ticker" role="img" aria-label={`${label}. ${D} of ${P} planned sessions done.`}>
           {P === 0 ? <span className="tick" /> : Array.from({ length: P }, (_, i) => <span key={i} className={`tick${i < D ? " on" : ""}`} />)}
@@ -179,6 +203,7 @@ export default function Home({ data, onPreview, onPlan, goSettings, onScan, onSt
         </div>
         {flag && <p className="small home-flag"><span className={`coach-chip tone-${flag.tone}`}>Spacing</span> {flag.title}. <button className="link small" onClick={onPlan}>See why</button></p>}
       </section>
+      )}
 
       {desktop ? (
         <div className="dh">
@@ -191,29 +216,6 @@ export default function Home({ data, onPreview, onPlan, goSettings, onScan, onSt
           </div>
           <div className="dh-grid">
             <div className="dh-main">
-              {sick && MODE_TEXT[sick.reason][sick.mode] && (
-                <div className={`sick-strip ${sick.mode}`} role="status">
-                  <strong>{MODE_TEXT[sick.reason][sick.mode]}</strong>
-                  <span className="small">
-                    {sick.mode === "rest" && (sick.reason === "fever_clear" ? "You had a fever, so today stays a rest day: a full day clear before lifting. Tomorrow's session starts easy." : "Today's session is skipped and planned cardio cleared. The program waits for you.")}
-                    {!todaysCheckin(data.checkins) && sick.reason === "sick" && " Carried over from your last scan: do today's scan to update it."}
-                    {sick.mode === "light" && (sick.reason === "comeback" ? "Your first session back is an easy one: about half the sets, a little lighter, RPE 7 max." : "Today's session is the easy version: about half the sets, a little lighter, RPE 7 max. Keep cardio easy and short.")}
-                    {sick.mode === "normal" && "Full session as planned. Keep cardio easy, and a dip won't count against your progress."}
-                  </span>
-                </div>
-              )}
-
-              {doneToday.length > 0 && (
-                <div className="done-strip">
-                  {doneToday.map((w) => (
-                    <button key={w.id} className="done-row" onClick={() => onOpenWorkout(w)}>
-                      <span className="done-tick" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
-                      <span style={{ flex: 1, minWidth: 0 }}><strong>{w.name}</strong> <span className="small muted">{w.duration_min != null ? `${Math.round(w.duration_min)} min` : "done"}</span></span>
-                      <span aria-hidden="true" className="muted">›</span>
-                    </button>
-                  ))}
-                </div>
-              )}
 
               {hero ? <SessionTable data={data} hero={hero} onOpen={() => onPreview(hero)} /> : (
                 <button className="panel dsess-empty" onClick={onPlan}>
@@ -222,7 +224,9 @@ export default function Home({ data, onPreview, onPlan, goSettings, onScan, onSt
                   <span className="small muted">Pick your training days and the coach fills them in.</span>
                 </button>
               )}
-              <ComebackCard workouts={data.workouts} />
+              {heroTag && <p className="small home-status">{heroTag}</p>}
+              {adjustBtn}
+              {sheet}
               {side}
               <Trends data={data} onOpen={(m) => onProgress?.(m)} />
             </div>
@@ -237,31 +241,7 @@ export default function Home({ data, onPreview, onPlan, goSettings, onScan, onSt
       <div className="home-grid">
           <div className="home-main">
   
-            {sick && MODE_TEXT[sick.reason][sick.mode] && (
-              <div className={`sick-strip ${sick.mode}`} role="status">
-                <strong>{MODE_TEXT[sick.reason][sick.mode]}</strong>
-                <span className="small">
-                  {sick.mode === "rest" && (sick.reason === "fever_clear" ? "You had a fever, so today stays a rest day: a full day clear before lifting. Tomorrow's session starts easy." : "Today's session is skipped and planned cardio cleared. The program waits for you.")}
-                  {!todaysCheckin(data.checkins) && sick.reason === "sick" && " Carried over from your last scan: do today's scan to update it."}
-                  {sick.mode === "light" && (sick.reason === "comeback" ? "Your first session back is an easy one: about half the sets, a little lighter, RPE 7 max." : "Today's session is the easy version: about half the sets, a little lighter, RPE 7 max. Keep cardio easy and short.")}
-                  {sick.mode === "normal" && "Full session as planned. Keep cardio easy, and a dip won't count against your progress."}
-                </span>
-              </div>
-            )}
-  
-            {doneToday.length > 0 && (
-              <div className="done-strip">
-                {doneToday.map((w) => (
-                  <button key={w.id} className="done-row" onClick={() => onOpenWorkout(w)}>
-                    <span className="done-tick" aria-hidden="true"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg></span>
-                    <span style={{ flex: 1, minWidth: 0 }}><strong>{w.name}</strong> <span className="small muted">{w.duration_min != null ? `${Math.round(w.duration_min)} min` : "done"}</span></span>
-                    <span aria-hidden="true" className="muted">›</span>
-                  </button>
-                ))}
-              </div>
-            )}
-  
-            {hero ? <HeroCard data={data} hero={hero} onOpen={() => onPreview(hero)} /> : (
+            {hero ? <HeroCard data={data} hero={hero} tag={heroTag} onOpen={() => onPreview(hero)} /> : (
               <button className="hero-card quiet" onClick={onPlan}>
                 <Chevrons />
                 <span className="hero-kicker">Nothing planned</span>
@@ -269,7 +249,8 @@ export default function Home({ data, onPreview, onPlan, goSettings, onScan, onSt
                 <span className="small muted">Pick your training days and the coach fills them in.</span>
               </button>
             )}
-            <ComebackCard workouts={data.workouts} />
+            {adjustBtn}
+            {sheet}
             {desktop && side}
           </div>
   
@@ -289,7 +270,7 @@ export default function Home({ data, onPreview, onPlan, goSettings, onScan, onSt
 }
 
 
-function HeroCard({ data, hero, onOpen }: { data: AppData; hero: HeroSession; onOpen: () => void }) {
+function HeroCard({ data, hero, onOpen, tag }: { data: AppData; hero: HeroSession; onOpen: () => void; tag?: string | null }) {
   const base = plannedTemplate(hero.template, data.planned, hero.date);
   const tw = loadTweaks(hero.date, hero.template.id);
   const t = applyTweaks(base, tw);
@@ -301,6 +282,7 @@ function HeroCard({ data, hero, onOpen }: { data: AppData; hero: HeroSession; on
     <button className="hero-card" onClick={onOpen} aria-label={`${t.name}, ${hero.label}. Open the session`}>
       <Chevrons />
       <span className="hero-kicker">{hero.label === "Today" || hero.label === "Next up" ? (hero.sub ?? "Strength session") : `${hero.label}${hero.sub ? ` · ${hero.sub}` : ""}`}</span>
+      {tag && <span className="hero-tag">{tag}</span>}
       <FitName text={t.name.toUpperCase()} />
       <span className="hero-facts">
         <span><Ico d="M12 7v5l3 2M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z" />≈ {mins} min</span>

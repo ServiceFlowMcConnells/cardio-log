@@ -13,7 +13,7 @@ const ITEMS: { id: DeskNav; label: string; icon: JSX.Element }[] = [
   { id: "settings", label: "Settings", icon: <><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1" /></> },
 ];
 
-export default function Sidebar({ active, onNav, email, collapsed, onToggle }: { active: DeskNav; onNav: (n: DeskNav) => void; email: string; collapsed: boolean; onToggle: () => void }) {
+export default function Sidebar({ active, onNav, email, collapsed, onToggle, hidePlan = false }: { active: DeskNav; onNav: (n: DeskNav) => void; email: string; collapsed: boolean; onToggle: () => void; hidePlan?: boolean }) {
   return (
     <aside className={`sidebar${collapsed ? " collapsed" : ""}`} aria-label="Main">
       <div className="side-brand">
@@ -21,7 +21,7 @@ export default function Sidebar({ active, onNav, email, collapsed, onToggle }: {
         <span className="side-label">RLNTLS</span>
       </div>
       <nav className="side-nav">
-        {ITEMS.map((it) => (
+        {ITEMS.filter((it) => !(hidePlan && it.id === "plan")).map((it) => (
           <button key={it.id} className={`side-item${active === it.id ? " active" : ""}`} aria-current={active === it.id ? "page" : undefined} onClick={() => onNav(it.id)} title={collapsed ? it.label : undefined} aria-label={collapsed ? it.label : undefined}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{it.icon}</svg>
             <span className="side-label">{it.label}</span>

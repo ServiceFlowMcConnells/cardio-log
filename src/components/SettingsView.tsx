@@ -20,9 +20,11 @@ interface Props {
   onBack: () => void;
   activity: DayActivity[];
   onSynced: () => void;
+  plannerOn?: boolean;
+  onPlanner?: (on: boolean) => void;
 }
 
-export default function SettingsView({ settings, sessions, workouts, exercises, email, onSaved, onBack, activity, onSynced }: Props) {
+export default function SettingsView({ settings, sessions, workouts, exercises, email, onSaved, onBack, activity, onSynced, plannerOn = false, onPlanner }: Props) {
   const [target, setTarget] = useState(String(settings.weekly_target_min));
   const [maxHr, setMaxHr] = useState(settings.max_hr ? String(settings.max_hr) : "");
   const [age, setAge] = useState("");
@@ -171,6 +173,15 @@ export default function SettingsView({ settings, sessions, workouts, exercises, 
       <HealthConnectSettings activity={activity} onSynced={onSynced} />
 
       <RestAlertSettings />
+
+      <section className="section panel stack">
+        <h2>Weekly planner</h2>
+        <p className="muted small">Plan training days and cardio week by week, with spacing checks on the dashboard. When it's off, the dashboard shows your program's next workout, and deloads and easing back in live under Adjust training. Your planned days are kept either way.</p>
+        <label className="toggle-row" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12 }}>
+          <span>Use the weekly planner</span>
+          <input type="checkbox" checked={plannerOn} onChange={(e) => onPlanner?.(e.target.checked)} style={{ width: 22, height: 22 }} />
+        </label>
+      </section>
 
       <section className="section panel stack">
         <h2>Your data</h2>
