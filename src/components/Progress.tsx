@@ -1,11 +1,10 @@
 import { useState } from "react";
-import { CardioHero, NutritionHero, RecoveryHero, WeightHero } from "./progress/Heroes";
 import { DeskRangeContext, PHONE_PRESETS, PHONE_RANGE_KEY, loadDeskRange, rangeLabel, saveDeskRange, type DeskRange } from "../lib/deskRange";
 import { PhotosCard } from "./photos/ProgressPhotos";
 import type { AppData } from "../App";
 import type { Block, Machine, Session, Settings } from "../lib/types";
 import StrengthProgress from "./StrengthProgress";
-import BodyProgress, { type BodyMore } from "./BodyProgress";
+import BodyProgress from "./BodyProgress";
 import NutritionTrends from "./food/NutritionTrends";
 import WeightView from "./food/Weight";
 import type { NutritionData } from "../lib/nutrition";
@@ -121,7 +120,6 @@ function Benchmarks({ sessions }: { sessions: Session[] }) {
 }
 
 function CardioProgress({ sessions, settings, onLog }: { sessions: Session[]; settings: Settings; onLog: () => void }) {
-  // (Records moved to the tab's tiles)
   const z = zoneFor(settings);
   const map = groupByWeek(sessions, z);
   const desk = useDeskRange();
@@ -168,7 +166,7 @@ function CardioProgress({ sessions, settings, onLog }: { sessions: Session[]; se
   return (
     <>
 
-      <section className="panel prog-card" id="chart-cardio-weeks">
+      <section className="panel" id="chart-cardio-weeks">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
           <h2>Weekly minutes</h2>
           <span className="muted small">Last {nWeeks} weeks</span>
@@ -181,7 +179,7 @@ function CardioProgress({ sessions, settings, onLog }: { sessions: Session[]; se
         </Note>
       </section>
 
-      <section className="section prog-group" id="chart-cardio-output">
+      <section className="section" id="chart-cardio-output">
         <h2>Fitness: output per heartbeat</h2>
         <p className="muted small" style={{ marginBottom: 10 }}>Your cardio version of lifting more for the same reps.</p>
         <div className="stack">
@@ -190,9 +188,39 @@ function CardioProgress({ sessions, settings, onLog }: { sessions: Session[]; se
         </div>
       </section>
 
-      <section className="section prog-group">
+      <section className="section">
         <h2>Benchmark tests</h2>
         <Benchmarks sessions={sessions} />
+      </section>
+
+      <section className="section">
+        <h2>Records</h2>
+        <div className="records">
+          {longest && (
+            <div className="stat">
+              <div className="v">{Math.round(longest.min)} min</div>
+              <div className="l">Longest session, {formatShort(longest.date)}</div>
+            </div>
+          )}
+          {bestWeek && (
+            <div className="stat">
+              <div className="v">{Math.round(bestWeek.minutes)} min</div>
+              <div className="l">Biggest week, {/^(This|Last) week$/.test(weekLabel(bestWeek.start)) ? weekLabel(bestWeek.start).toLowerCase() : weekLabel(bestWeek.start)}</div>
+            </div>
+          )}
+          {steepest && (
+            <div className="stat">
+              <div className="v">{steepest.incline}%</div>
+              <div className="l">Steepest incline (at {steepest.speed} km/h), {formatShort(steepest.date)}</div>
+            </div>
+          )}
+          {bestWatts && (
+            <div className="stat">
+              <div className="v">{bestWatts.w} W</div>
+              <div className="l">Highest bike average, {formatShort(bestWatts.date)}</div>
+            </div>
+          )}
+        </div>
       </section>
 
     </>
@@ -214,25 +242,20 @@ export default function Progress({ data, onLog, onOpenExercise, onOpenCheckin, o
   // Phone: one range for the whole tab, under the tabs (the laptop's is in the top bar)
   const [phoneRange, setPhoneRangeState] = useState<DeskRange>(() => loadDeskRange(PHONE_RANGE_KEY, "3m"));
   const setPhoneRange = (r: DeskRange) => { setPhoneRangeState(r); saveDeskRange(r, PHONE_RANGE_KEY); };
-  const [bodyMore, setBodyMore] = useState<BodyMore>(null);
   const pick = (m: Mode) => {
     setMode(m);
     try { localStorage.setItem(MODE_KEY, m); } catch { /* ignore */ }
   };
   const content = (
     <>
-      {mode === "cardio" && data.sessions.length > 0 && <CardioHero data={data} />}
-      {mode === "nutrition" && <NutritionHero data={data} />}
-      {mode === "weight" && <WeightHero data={data} onLog={() => document.getElementById("weigh-in")?.scrollIntoView({ behavior: "smooth", block: "center" })} />}
-      {mode === "body" && data.checkins.length > 0 && <RecoveryHero data={data} onActivity={() => setBodyMore("activity")} />}
-      {mode === "nutrition" && <div id="chart-nutrition" className="prog-has-hero"><NutritionTrends nutri={data.nutrition} onOpenDay={onOpenFoodDay} /></div>}
+      {mode === "nutrition" && <div id="chart-nutrition"><NutritionTrends nutri={data.nutrition} onOpenDay={onOpenFoodDay} /></div>}
       {mode === "weight" && <PhotosCard onOpen={() => onPhotos()} onAdd={() => onPhotos(true)} />}
       {mode === "weight" && <div id="chart-weight"><WeightView nutri={data.nutrition} checkins={data.checkins} setNutri={setNutri} embedded /></div>}
       {mode === "strength" && desktop && <StrengthProgress data={data} onLog={onLog} onOpenExercise={onOpenExercise} onChanged={onChanged} onOpenWorkout={onOpenWorkout} />}
       <div className="progress-body">
       {mode === "cardio" && <CardioProgress sessions={data.sessions} settings={data.settings} onLog={onLog} />}
       {mode === "strength" && !desktop && <StrengthProgress data={data} onLog={onLog} onOpenExercise={onOpenExercise} />}
-      {mode === "body" && <BodyProgress data={data} onScan={onOpenCheckin} more={bodyMore} setMore={setBodyMore} onOpenEvening={onOpenEvening} />}
+      {mode === "body" && <BodyProgress data={data} onScan={onOpenCheckin} onOpenEvening={onOpenEvening} />}
       </div>
     </>
   );

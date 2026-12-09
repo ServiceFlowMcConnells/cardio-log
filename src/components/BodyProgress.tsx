@@ -7,16 +7,12 @@ import { hm } from "../lib/health";
 import { ymd } from "../lib/nutrition";
 import { ActivitySections, HydrationChart, MeditationChart } from "./Activity";
 import MoodSection, { shadeDays } from "./MoodSection";
-import { useBackHandler } from "../lib/backNav";
-import { gadBand, gadScore } from "../lib/mood";
+import { useState } from "react";
 import EveningHabits from "./EveningHabits";
 
-export type BodyMore = null | "activity" | "headspace" | "habits" | "routine" | "scans";
-const MORE_TITLE: Record<Exclude<BodyMore, null>, string> = { activity: "Steps, sleep stages, water and meditation", headspace: "Headspace", habits: "Mood and your habits", routine: "Habits and evening check-ins", scans: "Recent scans" };
-
-export default function BodyProgress({ data, onScan, more = null, setMore, onOpenEvening }: { data: AppData; onScan: (c: Checkin | null) => void; more?: string | null; setMore?: (m: BodyMore) => void; onOpenEvening?: (day: string) => void }) {
+export default function BodyProgress({ data, onScan, onOpenEvening }: { data: AppData; onScan: (c: Checkin | null) => void; onOpenEvening?: (day: string) => void }) {
   const { checkins } = data;
-  useBackHandler(more != null, () => setMore?.(null));
+  const [allScans, setAllScans] = useState(false);
   if (!checkins.length) {
     return (
       <>
@@ -41,50 +37,7 @@ export default function BodyProgress({ data, onScan, more = null, setMore, onOpe
     if (c.sleep_hours != null) sleepByDay.set(d, c.sleep_hours);
   }
 
-  const gad = checkins.find((c) => c.gad7 && c.gad7.length === 7);
-  const scansList = (
-      <section className="section">
-        <div className="panel list-panel" style={{ marginTop: 8 }}>
-          {checkins.slice(0, more === "scans" ? 60 : 14).map((c) => (
-            <button key={c.id} className="list-row" onClick={() => onScan(c)}>
-              <span>
-                <strong>{formatShort(new Date(c.checked_at))}</strong>
-                <span className="muted small" style={{ display: "block" }}>
-                  Sleep {c.sleep_quality}, energy {c.energy}, soreness {c.soreness}
-                  {c.sleep_hours != null ? `, ${c.sleep_hours} h` : ""}{c.bodyweight_kg != null ? `, ${c.bodyweight_kg} kg` : ""}
-                  {c.sick ? ", unwell" : ""}{c.mood != null ? `, mood ${c.mood}` : ""}
-                </span>
-              </span>
-              <span className={`ready-score sm band-${bandFor(c.score)}`}>{c.score}</span>
-            </button>
-          ))}
-        </div>
-      </section>
-  );
-  if (more && setMore) {
-    const m = more as Exclude<BodyMore, null>;
-    return (
-      <div className="more-view">
-        <div className="more-head">
-          <button className="icon-btn" onClick={() => setMore(null)} aria-label="Back to Recovery">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
-          </button>
-          <h2>{MORE_TITLE[m]}</h2>
-        </div>
-        {m === "activity" && (<><ActivitySections activity={data.activity} target={data.settings.step_target} /><HydrationChart target={data.settings.water_target_ml} /><MeditationChart /></>)}
-        {m === "headspace" && <MoodSection data={data} part="headspace" />}
-        {m === "habits" && <MoodSection data={data} part="habits" />}
-        {m === "scans" && scansList}
-        {m === "routine" && <EveningHabits data={data} onOpenDay={(d) => onOpenEvening?.(d)} />}
-      </div>
-    );
-  }
-  const row = (k: Exclude<BodyMore, null>, label: string, value: string) => (
-    <button key={k} className="list-row" onClick={() => { setMore?.(k); window.scrollTo({ top: 0 }); }}>
-      <span><strong>{label}</strong></span>
-      <span className="row-v small muted">{value} ›</span>
-    </button>
-  );
+  const shown = allScans ? checkins.slice(0, 60) : checkins.slice(0, 3);
   return (
     <>
       <DayChartCard
@@ -107,17 +60,32 @@ export default function BodyProgress({ data, onScan, more = null, setMore, onOpe
         />
       )}
 
-      <MoodSection data={data} part="chart" />
+      <MoodSection data={data} />
 
-      <section className="section panel prog-card">
-        <h2>More</h2>
-        <div className="list-panel more-list">
-          {gad?.gad7 && row("headspace", "Headspace", `${gadScore(gad.gad7)} · ${gadBand(gadScore(gad.gad7))}`)}
-          {checkins.some((c) => c.mood != null) && row("habits", "Mood and your habits", "patterns")}
-          {row("routine", "Habits and evening check-ins", "streaks")}
-          {row("activity", "Steps, sleep stages, water, meditation", "")}
-          {row("scans", "Recent scans", String(checkins.length))}
+      <EveningHabits data={data} onOpenDay={(d) => onOpenEvening?.(d)} />
+
+      <ActivitySections activity={data.activity} target={data.settings.step_target} />
+      <HydrationChart target={data.settings.water_target_ml} />
+      <MeditationChart />
+
+      <section className="section">
+        <h2>Recent scans</h2>
+        <div className="panel list-panel" style={{ marginTop: 8 }}>
+          {shown.map((c) => (
+            <button key={c.id} className="list-row" onClick={() => onScan(c)}>
+              <span>
+                <strong>{formatShort(new Date(c.checked_at))}</strong>
+                <span className="muted small" style={{ display: "block" }}>
+                  Sleep {c.sleep_quality}, energy {c.energy}, soreness {c.soreness}
+                  {c.sleep_hours != null ? `, ${c.sleep_hours} h` : ""}{c.bodyweight_kg != null ? `, ${c.bodyweight_kg} kg` : ""}
+                  {c.sick ? ", unwell" : ""}{c.mood != null ? `, mood ${c.mood}` : ""}
+                </span>
+              </span>
+              <span className={`ready-score sm band-${bandFor(c.score)}`}>{c.score}</span>
+            </button>
+          ))}
         </div>
+        {!allScans && checkins.length > 3 && <button className="link small" style={{ marginTop: 8 }} onClick={() => setAllScans(true)}>See all {checkins.length}</button>}
       </section>
     </>
   );

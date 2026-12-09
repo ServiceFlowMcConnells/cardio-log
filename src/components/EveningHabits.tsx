@@ -73,8 +73,8 @@ export default function EveningHabits({ data, onOpenDay }: { data: AppData; onOp
 
   return (
     <>
-      <section className="section panel prog-card">
-        <h2>Last 4 weeks</h2>
+      <section className="section panel">
+        <h2>Habits, last 4 weeks</h2>
         <div className="hab-grid" role="table" aria-label="Habits, last 4 weeks">
           {rows.map((r) => (
             <div key={r.id} className="hab-row" role="row">
@@ -91,7 +91,7 @@ export default function EveningHabits({ data, onOpenDay }: { data: AppData; onOp
         <Note>Each square is a day, oldest on the left. Tap one to open or fill in that day's evening check-in, including its three good things and note.</Note>
       </section>
 
-      <section className="section panel prog-card">
+      <section className="section panel">
         <h2>Evening habits and your next morning</h2>
         {(() => {
           // Comparisons still building: show how far along each of the main ones is

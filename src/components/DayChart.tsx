@@ -93,7 +93,7 @@ export function DayChartCard(p: DayChartProps) {
   const reset = () => { setSel(null); setHover(null); };
 
   return (
-    <section className="section panel prog-card" id={p.id}>
+    <section className="section panel" id={p.id}>
       <div className="page-head" style={{ marginBottom: 4 }}>
         <h2>{p.title}</h2>
         {(() => {
