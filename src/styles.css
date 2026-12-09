@@ -1318,24 +1318,6 @@ select.input { appearance: auto; }
 .oneoff-day.on { background: var(--ink); color: var(--panel); border-color: var(--ink); }
 .oneoff-day.on .small { color: inherit; opacity: 0.8; }
 
-/* Supplements reference page */
-.supp-legend { margin: 0 0 12px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-.supp-slot { margin-bottom: 12px; }
-.supp-slot.now { box-shadow: inset 0 0 0 2px var(--lift); }
-.supp-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.supp-when { margin: 2px 0 0; }
-.supp-list { list-style: none; margin: 10px 0 0; padding: 0; }
-.supp-list li { padding: 10px 0; border-top: 1px solid var(--line); }
-.supp-list li:first-child { border-top: 0; padding-top: 4px; }
-.supp-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
-.supp-name { font-weight: 600; }
-.supp-dose { font-weight: 400; }
-.supp-benefit { margin: 3px 0 0; color: var(--ink); line-height: 1.4; }
-.supp-foot { margin: 4px 0 24px; }
-.chip.supp-now { background: var(--lift); color: #fff; }
-.chip.ev-strong { background: color-mix(in srgb, var(--in) 18%, transparent); color: var(--in); }
-.chip.ev-moderate { background: color-mix(in srgb, var(--tread) 16%, transparent); color: var(--tread); }
-.chip.ev-limited { background: color-mix(in srgb, var(--mob) 16%, transparent); color: var(--mob); }
 
 /* ---------- Desktop week board (Plan my week) ---------- */
 .board-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
@@ -1577,32 +1559,7 @@ select.input { appearance: auto; }
 .pick-h { margin: 14px 4px 6px; }
 .lift-swapped { margin: 2px 0 6px; color: var(--signal); }
 
-/* ---------- Evening check-in ---------- */
-.evening-card { position: relative; display: grid; gap: 4px; width: 100%; padding: 16px 18px; border: 1px solid var(--line); border-left: 5px solid var(--bike); border-radius: 18px; background: var(--panel); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
-.evening-card.done { border-left-color: var(--in); }
-.evening-title { font-family: var(--display); font-size: 1.5rem; font-weight: 700; line-height: 1.05; }
-.evening { display: grid; gap: 12px; padding-bottom: 90px; }
-.evening .editor-bar h1 { margin: 2px 0 0; }
-.ev-sec { display: grid; gap: 6px; }
-.ev-slot { display: grid; gap: 4px; margin-top: 6px; }
-.ev-slot-head { display: flex; justify-content: space-between; align-items: baseline; }
-.ev-item { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 10px; border-radius: 10px; background: var(--ground); cursor: pointer; }
-.ev-item input { width: 20px; height: 20px; accent-color: var(--in); flex: none; }
-.ev-item.on { background: color-mix(in srgb, var(--in) 12%, var(--ground)); }
-.ev-med { display: grid; grid-template-columns: 120px 1fr; gap: 10px; align-items: center; }
-.ev-good + .ev-good { margin-top: 6px; }
-.supp-tools { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
-.supp-tools .icon-btn { width: 30px; height: 30px; min-width: 0; }
-.supp-form { display: grid; gap: 8px; padding: 10px; border-radius: 12px; background: var(--ground); margin: 6px 0; }
 .link.danger { color: var(--over); }
-/* Habits grid */
-.hab-grid { display: grid; gap: 10px; margin-top: 4px; }
-.hab-row { display: grid; gap: 4px; }
-.hab-label { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-.hab-cells { display: grid; grid-template-columns: repeat(28, 1fr); gap: 2px; }
-.hab-cell { aspect-ratio: 1; min-height: 9px; border: 0; padding: 0; border-radius: 3px; background: var(--line); cursor: pointer; }
-.hab-cell.on { background: var(--in); }
-.hab-cell.today { outline: 2px solid var(--ink); outline-offset: 1px; }
 .mlink-row:has(> :nth-child(3)) { grid-template-columns: 1fr auto auto; }
 
 /* ---------- Readiness scan: one topic per step ---------- */
@@ -1683,30 +1640,8 @@ select.input { appearance: auto; }
 
 /* Desktop: pages live in the sidebar, so no Done buttons */
 .desk .done-btn { display: none; }
-.desk .evening { max-width: 760px; margin-inline: auto; }
-/* Evening check-in steps */
-.ev-list { gap: 8px; }
-.ev-list button { display: flex; align-items: center; gap: 12px; text-align: left; }
-.ev-tick { width: 24px; height: 24px; flex: none; border-radius: 7px; border: 1.5px solid var(--line); display: grid; place-items: center; font-size: 0.85rem; font-weight: 700; }
 .scan-big2.two { grid-template-columns: 1fr 1fr; }
 .danger-link { color: var(--bad, #e5202e); }
-.ev-list button.on .muted { color: inherit; opacity: 0.7; }
-.ev-list button.on { background: var(--panel); color: var(--ink); border-color: var(--ink); }
-.ev-list button.on .ev-tick { background: var(--ink); border-color: var(--ink); color: var(--panel); }
-.ev-list button.on .muted { color: var(--muted); opacity: 1; }
-/* Supplements: daytime ticks */
-.supp-today { display: grid; gap: 6px; margin: 4px 0 12px; padding: 12px 14px; border-radius: var(--r-md, 14px); background: var(--panel); }
-.supp-today-top { display: flex; align-items: baseline; justify-content: space-between; }
-.supp-today-top strong { font-size: 1.15rem; }
-.supp-bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
-.supp-bar i { display: block; height: 100%; background: var(--signal); border-radius: 3px; transition: width 0.25s ease; }
-.supp-head { justify-content: flex-start; }
-.supp-all { margin-left: auto; }
-.supp-row { align-items: center; }
-.supp-row .supp-name { flex: 1; min-width: 0; }
-.supp-tick { width: 26px; height: 26px; flex: none; border-radius: 7px; border: 1.5px solid var(--line); background: none; color: var(--panel); display: grid; place-items: center; padding: 0; cursor: pointer; }
-.supp-tick.on { background: var(--ink); border-color: var(--ink); }
-.supp-list li:has(.supp-tick) .supp-benefit { padding-left: 36px; }
 /* Your foods: tell look-alikes apart, edit or remove */
 .mf-meta { display: block; margin-top: 1px; font-size: 0.78rem; }
 .my-food + .my-food { border-top: 1px solid var(--line); }
@@ -1726,7 +1661,7 @@ select.input { appearance: auto; }
 
 /* Surfaces: flat panels with a hairline, 10px corners */
 .desk .panel, .desk .empty, .desk .session-card, .desk .tile, .desk .hero-card, .desk .prog-hero,
-.desk .meal-card, .desk .supp-today, .desk .lift-card, .desk .tpl, .desk .wk-col, .desk .note-card {
+.desk .meal-card, .desk .lift-card, .desk .tpl, .desk .wk-col, .desk .note-card {
   border-radius: 10px; border: 1px solid var(--line); box-shadow: none;
 }
 .desk .panel { padding: 14px 16px; }
@@ -1770,9 +1705,6 @@ select.input { appearance: auto; }
 .desk .hour { padding-block: 2px; }
 .desk .meal-card { padding: 10px 14px; }
 
-/* Supplements: use the width, slots side by side */
-.desk .supp-slots { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
-.desk .supp-slots > .supp-slot { margin: 0; }
 .desk .hour.empty-hour { margin-top: 0; }
 .desk .empty-hour .hour-head { min-height: 28px; border-top: 1px dashed var(--line); }
 .desk .meal-card + .hour, .desk .hour + .meal-card { margin-top: 8px; }
@@ -1885,14 +1817,6 @@ select.input { appearance: auto; }
 .dh-tabs .seg { flex: 1; }
 .kind-tag { display: inline-block; font-size: 0.75rem; font-weight: 700; padding: 1px 7px; border-radius: 5px; background: color-mix(in srgb, var(--lift) 14%, transparent); color: var(--lift); }
 .kind-tag.cardio { background: color-mix(in srgb, var(--tread) 14%, transparent); color: var(--tread); }
-.supp-table .st-slot td { background: color-mix(in srgb, var(--ground) 55%, transparent); }
-.supp-table .st-slot.now td:first-child { box-shadow: inset 3px 0 0 var(--lift); }
-.supp-table .st-benefit { color: var(--muted); white-space: normal; }
-.supp-table .st-tools { white-space: nowrap; }
-.supp-table .st-tools .icon-btn { width: 28px; height: 28px; }
-.supp-table .st-item.sel td { background: color-mix(in srgb, var(--signal) 8%, transparent); }
-.supp-table .st-item .st-tools > * { opacity: 0.45; }
-.supp-table .st-item:hover .st-tools > *, .supp-table .st-item.sel .st-tools > * { opacity: 1; }
 
 /* Easing back in */
 .comeback-link { justify-self: start; text-align: left; color: var(--muted); }

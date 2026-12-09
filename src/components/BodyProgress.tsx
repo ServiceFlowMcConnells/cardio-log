@@ -8,9 +8,8 @@ import { ymd } from "../lib/nutrition";
 import { ActivitySections, HydrationChart, MeditationChart } from "./Activity";
 import MoodSection, { shadeDays } from "./MoodSection";
 import { useState } from "react";
-import EveningHabits from "./EveningHabits";
 
-export default function BodyProgress({ data, onScan, onOpenEvening }: { data: AppData; onScan: (c: Checkin | null) => void; onOpenEvening?: (day: string) => void }) {
+export default function BodyProgress({ data, onScan }: { data: AppData; onScan: (c: Checkin | null) => void }) {
   const { checkins } = data;
   const [allScans, setAllScans] = useState(false);
   if (!checkins.length) {
@@ -63,8 +62,6 @@ export default function BodyProgress({ data, onScan, onOpenEvening }: { data: Ap
       )}
 
       <MoodSection data={data} />
-
-      <EveningHabits data={data} onOpenDay={(d) => onOpenEvening?.(d)} />
 
       <ActivitySections activity={data.activity} target={data.settings.step_target} part="sleep" />
       <HydrationChart target={data.settings.water_target_ml} />

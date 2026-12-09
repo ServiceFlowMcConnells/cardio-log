@@ -23,7 +23,6 @@ import ComebackCard from "./Comeback";
 import { FoodStats, FoodToday, RecentActivity, SessionTable, Trends } from "./DeskDash";
 import type { Session } from "../../lib/types";
 import { MODE_TEXT, isSickDay, sickRestDay, todayMode } from "../../lib/illness";
-import { fullStack, isCompleted, showEveningCard, useEvenings } from "../../lib/evening";
 
 export interface HeroSession { template: Template; date: string; label: string; sub: string | null }
 
@@ -35,7 +34,6 @@ interface Props {
   onScan: (c: Checkin | null) => void;
   onSteps: () => void;
   onCardio: () => void;
-  onEvening: () => void;
   onOpenWorkout: (w: Workout) => void;
   /** Laptop: the preview shows beside the hero rather than as its own screen. */
   side?: React.ReactNode;
@@ -97,8 +95,7 @@ function FitName({ text, className = "hero-name" }: { text: string; className?: 
   return <span ref={ref} className={className}>{text}</span>;
 }
 
-export default function Home({ data, onPreview, onPlan, goSettings, onScan, onSteps, onCardio, onEvening, onOpenWorkout, side, onFood, onProgress, onOpenSession }: Props) {
-  const evenings = useEvenings();
+export default function Home({ data, onPreview, onPlan, goSettings, onScan, onSteps, onCardio, onOpenWorkout, side, onFood, onProgress, onOpenSession }: Props) {
   const desktop = useDesktop();
   const today = ymd(new Date());
   const now = new Date();
@@ -227,7 +224,6 @@ export default function Home({ data, onPreview, onPlan, goSettings, onScan, onSt
               )}
               <ComebackCard workouts={data.workouts} />
               {side}
-              {showEveningCard(now) && <EveningCard done={evenings?.find((e) => e.day === today && isCompleted(e)) ?? null} onOpen={onEvening} />}
               <Trends data={data} onOpen={(m) => onProgress?.(m)} />
             </div>
             <div className="dh-side">
@@ -274,7 +270,6 @@ export default function Home({ data, onPreview, onPlan, goSettings, onScan, onSt
               </button>
             )}
             <ComebackCard workouts={data.workouts} />
-            {showEveningCard(now) && <EveningCard done={evenings?.find((e) => e.day === today && isCompleted(e)) ?? null} onOpen={onEvening} />}
             {desktop && side}
           </div>
   
@@ -444,27 +439,5 @@ function LowReadiness({ checkins }: { checkins: Checkin[] }) {
     <div className="coach-alert tone-warn" style={{ marginTop: 10 }}>
       <p><strong>Readiness under 60 on {low} of the last 7 days.</strong> Fatigue is building, so loads are trimmed day to day. Prioritise sleep, and if it carries on, think about a deload.</p>
     </div>
-  );
-}
-
-function EveningCard({ done, onOpen }: { done: import("../../lib/evening").EveningCheckin | null; onOpen: () => void }) {
-  const good = done?.gratitude.filter(Boolean).length ?? 0;
-  const taken = done?.stack.filter((s) => s.taken).length ?? 0;
-  return (
-    <button className={`evening-card${done ? " done" : ""}`} onClick={onOpen}>
-      <span className="kicker">Evening check-in</span>
-      {done ? (
-        <>
-          <span className="evening-title">Done ✓</span>
-          <span className="small muted">{done.stack.length ? (fullStack(done) ? "Full stack" : `${taken} of ${done.stack.length} supplements`) : "No supplements listed"}{good ? ` · ${good} good thing${good === 1 ? "" : "s"}` : ""} · tap to edit</span>
-        </>
-      ) : (
-        <>
-          <span className="evening-title">How was today?</span>
-          <span className="small muted">Supplements, meditation, stress and three good things. About a minute.</span>
-        </>
-      )}
-      <span className="hero-go" aria-hidden="true">›</span>
-    </button>
   );
 }

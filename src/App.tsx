@@ -35,7 +35,6 @@ import type { Exercise, Template, Workout } from "./lib/strength";
 import Auth from "./components/Auth";
 import Home, { type HeroSession } from "./components/home/Home";
 import SessionPreview from "./components/home/SessionPreview";
-import EveningCheckin from "./components/EveningCheckin";
 import History from "./components/History";
 import DeskHistory from "./components/DeskHistory";
 import Progress, { MODE_KEY as PROGRESS_MODE_KEY, PROGRESS_MODES, type Mode as ProgressMode } from "./components/Progress";
@@ -61,9 +60,6 @@ import RecipeEditor from "./components/food/RecipeEditor";
 import TargetsEditor from "./components/food/TargetsEditor";
 import WeightView from "./components/food/Weight";
 import NutritionTrends from "./components/food/NutritionTrends";
-import Supplements from "./components/Supplements";
-import { dayStack, useEvenings } from "./lib/evening";
-import { useSupplementItems } from "./lib/supplements";
 import DeskTrain from "./components/desk/DeskTrain";
 
 export type View =
@@ -71,7 +67,6 @@ export type View =
   | { k: "cardio"; session: Session | null }
   | { k: "workout"; workout: Workout | null; template: Template | null }
   | { k: "preview"; hero: HeroSession }
-  | { k: "evening"; day: string }
   | { k: "summary"; workoutId: string }
   | { k: "template"; template: Template | null }
   | { k: "exercise"; id: string }
@@ -85,8 +80,7 @@ export type View =
   | { k: "targets" }
   | { k: "nutrition" }
   | { k: "weight" }
-  | { k: "photos"; add?: boolean }
-  | { k: "supplements" };
+  | { k: "photos"; add?: boolean };
 
 function initialView(): View {
   const desktop = window.matchMedia?.("(min-width: 1024px)").matches && !(window as unknown as { Capacitor?: unknown }).Capacitor;
@@ -111,8 +105,6 @@ export interface AppData {
 }
 
 export default function App() {
-  const suppItems = useSupplementItems();
-  const evenings = useEvenings();
   const [auth, setAuth] = useState<AuthSession | null | undefined>(undefined);
   // Deload weeks: the coach, trends and charts read them; re-render when they change
   useDeloads();
@@ -304,8 +296,6 @@ export default function App() {
         onDeleted={async () => { home("history"); await refresh(); }}
       />
     );
-  } else if (view.k === "evening") {
-    body = <EveningCheckin day={view.day} onClose={() => back()} />;
   } else if (view.k === "preview") {
     body = <SessionPreview data={data} hero={view.hero} onStart={startWorkout} onClose={() => back()} onCreatedExercise={refresh} />;
   } else if (view.k === "readiness") {
@@ -407,8 +397,6 @@ export default function App() {
     body = <ProgressPhotos key={view.add ? "add" : "list"} weights={data.nutrition.weights} startAdd={view.add} onBack={() => back()} onToast={(t) => { setToast(t); window.setTimeout(() => setToast(null), 2500); }} />;
   } else if (view.k === "weight") {
     body = <WeightView nutri={data.nutrition} checkins={checkins} setNutri={setNutri} onClose={() => back()} />;
-  } else if (view.k === "supplements") {
-    body = <Supplements onBack={() => back()} />;
   } else if (view.k === "settings") {
     body = (
       <SettingsView
@@ -434,7 +422,6 @@ export default function App() {
         onScan={(c) => go({ k: "readiness", checkin: c, next: "home" })}
         onSteps={() => { setProgMode("body"); home("progress"); }}
         onCardio={() => { setProgMode("cardio"); home("progress"); }}
-        onEvening={() => go({ k: "evening", day: todayYmd() })}
         onFood={() => home("food")}
         onProgress={(m) => { setProgMode(m); home("progress"); }}
         onOpenSession={(s) => go({ k: "cardio", session: s })}
@@ -523,7 +510,7 @@ export default function App() {
   } else if (tab === "exercises") {
     body = <ExerciseLibrary data={data} onOpen={(id) => go({ k: "exercise", id })} onChanged={refresh} />;
   } else {
-    body = <Progress data={data} mode={desktop ? progMode : undefined} onOpenEvening={(day) => go({ k: "evening", day })} onChanged={refresh} onOpenWorkout={(w) => go({ k: "summary", workoutId: w.id })} onLog={() => home("train")} onOpenExercise={(id) => go({ k: "exercise", id })} onOpenCheckin={(c) => go({ k: "readiness", checkin: c, next: "home" })} onOpenFoodDay={(d) => { setFoodDay(d); home("food"); }} setNutri={setNutri} onPhotos={(add) => go({ k: "photos", add })} />;
+    body = <Progress data={data} mode={desktop ? progMode : undefined} onChanged={refresh} onOpenWorkout={(w) => go({ k: "summary", workoutId: w.id })} onLog={() => home("train")} onOpenExercise={(id) => go({ k: "exercise", id })} onOpenCheckin={(c) => go({ k: "readiness", checkin: c, next: "home" })} onOpenFoodDay={(d) => { setFoodDay(d); home("food"); }} setNutri={setNutri} onPhotos={(add) => go({ k: "photos", add })} />;
   }
 
   const FOOD_VIEWS = new Set<View["k"]>(["food-add", "food-edit", "recipe", "targets", "weight", "nutrition"]);
@@ -537,16 +524,15 @@ export default function App() {
   );
 
   if (desktop) {
-    const deskActive: DeskNav = view.k === "plan" ? "plan" : view.k === "settings" ? "settings" : view.k === "supplements" ? "supplements" : activeTab;
+    const deskActive: DeskNav = view.k === "plan" ? "plan" : view.k === "settings" ? "settings" : activeTab;
     const onNav = (n: DeskNav) => {
       if (n === "plan") { stack.current = []; setView({ k: "plan" }); }
       else if (n === "settings") { stack.current = []; setView({ k: "settings" }); }
-      else if (n === "supplements") { stack.current = []; setView({ k: "supplements" }); }
       else home(n);
     };
     // Editors and forms read best at a comfortable width; overview pages use the full width
     const narrow = ["cardio", "template", "program", "settings", "readiness", "workout", "food-edit", "recipe", "targets"].includes(view.k);
-    const SECTION: Record<DeskNav, string> = { week: "Dashboard", food: "Food", plan: "Plan my week", train: "Programs & templates", exercises: "Exercises", history: "History", progress: "Progress", supplements: "Supplements", settings: "Settings" };
+    const SECTION: Record<DeskNav, string> = { week: "Dashboard", food: "Food", plan: "Plan my week", train: "Programs & templates", exercises: "Exercises", history: "History", progress: "Progress", settings: "Settings" };
     const sub: string | null = (() => {
       switch (view.k) {
         case "cardio": return view.session ? "Edit cardio" : "Log cardio";
@@ -564,7 +550,6 @@ export default function App() {
         case "photos": return "Progress photos";
         case "workout": return "Workout";
         case "preview": return view.hero.template.name;
-        case "evening": return "Evening check-in";
         default: return null;
       }
     })();
@@ -602,12 +587,6 @@ export default function App() {
   const draft = readWorkoutDraft();
   const up = draft ? null : nextUp(data);
   const logFood = (start?: "scan" | "quick") => { setFoodDay(todayYmd()); stack.current = []; setView({ k: "food-add", start }); setTab("food"); };
-  const suppToday = () => {
-    if (!suppItems || !evenings) return undefined;
-    const d = todayYmd();
-    const s = dayStack(d, suppItems, evenings.find((e) => e.day === d));
-    return s.length ? `${s.filter((x) => x.taken).length} of ${s.length} today` : undefined;
-  };
   const quick = [
     {
       title: "Training",
@@ -624,7 +603,6 @@ export default function App() {
       title: "Food and body",
       items: [
         { key: "food", label: "Log food", icon: ShortcutIcons.food, onClick: () => logFood() },
-        { key: "supplements", label: "Supplements", sub: suppToday(), icon: ShortcutIcons.supplements, onClick: () => go({ k: "supplements" }) },
         { key: "barcode", label: "Barcode", icon: ShortcutIcons.barcode, onClick: () => logFood("scan") },
         { key: "quick", label: "Quick add", icon: ShortcutIcons.quick, onClick: () => logFood("quick") },
         { key: "weight", label: "Weigh in", icon: ShortcutIcons.weight, onClick: () => setWeighIn(true) },
