@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { AppData } from "../App";
-import type { CircuitFormat, SetType, Template, WSet, Workout } from "../lib/strength";
+import type { CircuitFormat, Equipment, SetType, Template, WSet, Workout } from "../lib/strength";
 import {
-  MUSCLE_LABEL, SET_TYPE_LABEL, SET_TYPE_SHORT, bestE1rm, bestE1rmBefore, fmtKg, roundTo, fmtTonnage, isConditioning,
+  EQUIPMENT_LABEL, MUSCLE_LABEL, SET_TYPE_LABEL, SET_TYPE_SHORT, bestE1rm, bestE1rmBefore, fmtKg, roundTo, fmtTonnage, isConditioning,
   pctChange, previousFor, volume, warmupRamp,
 } from "../lib/strength";
 import { toLocalInput } from "../lib/dates";
@@ -14,7 +14,9 @@ import { BAND_LABEL, adjustmentFor, latestPhase, lowReadinessCount } from "../li
 import type { Prescription } from "../lib/coach";
 import { STATUS_LABEL, STATUS_TONE, coachExercise, deloadActive, previousInRange } from "../lib/coach";
 import { comebackStepAt } from "../lib/comeback";
-import { deleteWorkout, saveWorkout } from "../lib/strengthData";
+import { deleteWorkout, saveExercise, saveWorkout } from "../lib/strengthData";
+import LiftHistorySheet from "./LiftHistorySheet";
+import { Icon, Popover, muscleColor } from "./liftUi";
 import ExercisePicker from "./ExercisePicker";
 import TimedCircuit, { isTimed, newTimer, resultOf, type TimerState } from "./TimedCircuit";
 
@@ -26,7 +28,7 @@ const planOf = (te: Template["exercises"][number]): Plan => ({
   sets: te.sets, rep_min: te.rep_min, rep_max: te.rep_max, target_rpe: te.target_rpe, rest_sec: te.rest_sec, notes: te.notes,
   progression: te.progression, on_stall: te.on_stall, increment_kg: te.increment_kg, per_side: te.per_side,
 });
-interface LSet { key: string; set_type: SetType; weight: string; reps: string; rpe: string; done: boolean }
+interface LSet { key: string; set_type: SetType; weight: string; reps: string; rpe: string; done: boolean; /** Skipped on purpose: not saved, no warning on Finish */ skipped?: boolean }
 interface LExercise { key: string; exercise_id: string; plan: Plan | null; sets: LSet[]; /** Swapped in during this workout (the template keeps the original) */ swappedFrom?: string }
 interface Draft {
   id?: string;
@@ -38,6 +40,8 @@ interface Draft {
   exercises: LExercise[];
   restEnd: number | null;
   restTotal: number;
+  /** The set whose rest is counting down (shown under it) */
+  restAt?: string | null;
   // Readiness scan applied to this workout
   checkin_id?: string | null;
   // Set when this workout is the active program's next step; finishing it advances the rotation
@@ -302,7 +306,8 @@ export default function WorkoutLogger({ workout, template, data, onClose, onSave
         ...d,
         restEnd: !isEdit && rest > 0 ? Date.now() + rest * 1000 : d.restEnd,
         restTotal: !isEdit && rest > 0 ? rest : d.restTotal,
-        exercises: d.exercises.map((e) => e.key !== ex.key ? e : { ...e, sets: e.sets.map((x) => x.key !== s.key ? x : { ...x, weight, reps, rpe, done: true }) }),
+        restAt: !isEdit && rest > 0 ? s.key : d.restAt,
+        exercises: d.exercises.map((e) => e.key !== ex.key ? e : { ...e, sets: e.sets.map((x) => x.key !== s.key ? x : { ...x, weight, reps, rpe, done: true, skipped: false }) }),
       }));
     } else {
       updSet(ex.key, s.key, (x) => ({ ...x, done: false }));
@@ -338,9 +343,59 @@ export default function WorkoutLogger({ workout, template, data, onClose, onSave
     });
   }
 
-  function cycleType(ek: string, sk: string) {
-    const order: SetType[] = ["working", "warmup", "drop", "failure"];
-    updSet(ek, sk, (s) => ({ ...s, set_type: order[(order.indexOf(s.set_type) + 1) % order.length] }));
+  const setType = (ek: string, sk: string, t: SetType) => updSet(ek, sk, (s) => ({ ...s, set_type: t }));
+  const addSetBelow = (ek: string, sk: string) => updEx(ek, (e) => { const i = e.sets.findIndex((x) => x.key === sk); const a = [...e.sets]; a.splice(i + 1, 0, emptySet(e.sets[i]?.set_type === "warmup" ? "warmup" : "working")); return { ...e, sets: a }; });
+  const dupSet = (ek: string, sk: string) => updEx(ek, (e) => { const i = e.sets.findIndex((x) => x.key === sk); const a = [...e.sets]; const o = e.sets[i]; a.splice(i + 1, 0, { ...o, key: uid(), done: false, skipped: false }); return { ...e, sets: a }; });
+  const delSet = (ek: string, sk: string) => updEx(ek, (e) => ({ ...e, sets: e.sets.filter((x) => x.key !== sk) }));
+  const skipSet = (ek: string, sk: string) => updSet(ek, sk, (s) => ({ ...s, skipped: !s.skipped, done: false }));
+  const moveEx = (ei: number, dir: -1 | 1) => update((d) => { const a = [...d.exercises]; const j = ei + dir; if (j < 0 || j >= a.length) return d; [a[j], a[ei]] = [a[ei], a[j]]; return { ...d, exercises: a }; });
+
+  // ---- Logger menus, history and notes ----
+  const [menu, setMenu] = useState<null | { kind: "set"; ek: string; sk: string; at: DOMRect } | { kind: "ex"; ek: string; at: DOMRect }>(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
+  useBackHandler(menu != null, closeMenu);
+  const [hist, setHist] = useState<string | null>(null); // exercise key
+  const closeHist = useCallback(() => setHist(null), []);
+  useBackHandler(hist != null, closeHist);
+  const [whyOpen, setWhyOpen] = useState<Set<string>>(new Set());
+  const [noteEdit, setNoteEdit] = useState<{ exId: string; text: string } | null>(null);
+  const [noteBusy, setNoteBusy] = useState(false);
+  const UNPIN_KEY = "rlntls:unpinned-notes";
+  const [unpinned, setUnpinned] = useState<Set<string>>(() => { try { return new Set(JSON.parse(localStorage.getItem(UNPIN_KEY) ?? "[]") as string[]); } catch { return new Set(); } });
+  const togglePin = (id: string) => setUnpinned((u) => {
+    const n = new Set(u);
+    if (n.has(id)) n.delete(id); else n.add(id);
+    try { localStorage.setItem(UNPIN_KEY, JSON.stringify([...n])); } catch { /* no storage */ }
+    return n;
+  });
+  async function saveNote() {
+    if (!noteEdit) return;
+    const info = exMap.get(noteEdit.exId);
+    if (!info) { setNoteEdit(null); return; }
+    setNoteBusy(true);
+    try {
+      await saveExercise({ ...info, notes: noteEdit.text });
+      setNoteEdit(null);
+      onCreatedExercise(); // reloads exercises so the note shows everywhere
+    } catch (e) {
+      setError(e instanceof Error ? `Couldn't save the note: ${e.message}` : "Couldn't save the note.");
+    } finally { setNoteBusy(false); }
+  }
+  /** Fill today's unticked sets from a past session: warm-ups line up with warm-ups, working sets with working sets. */
+  function copyInto(ek: string, from: WSet[]) {
+    updEx(ek, (e) => {
+      const warm = from.filter((x) => x.set_type === "warmup"), work = from.filter((x) => x.set_type !== "warmup");
+      let wi = 0, ki = 0;
+      const sets = e.sets.map((x) => {
+        const src = x.set_type === "warmup" ? warm[wi++] : work[ki++];
+        if (x.done || !src) return x;
+        return { ...x, weight: fmtKg(src.weight_kg), reps: String(src.reps), rpe: x.set_type !== "warmup" && src.rpe != null ? String(src.rpe) : x.rpe };
+      });
+      // More working sets last time than planned today: add them
+      while (ki < work.length) { const src = work[ki++]; sets.push({ ...emptySet(src.set_type), weight: fmtKg(src.weight_kg), reps: String(src.reps), rpe: src.rpe != null ? String(src.rpe) : "" }); }
+      return { ...e, sets };
+    });
+    setHist(null);
   }
 
   function collect(): { sets: WSet[]; skipped: number } | string {
@@ -351,7 +406,7 @@ export default function WorkoutLogger({ workout, template, data, onClose, onSave
       const name = exMap.get(ex.exercise_id)?.name ?? "Exercise";
       let n = 0;
       for (const s of ex.sets) {
-        if (!s.done) { if (!draft.circuit && (s.weight || s.reps)) skipped++; continue; }
+        if (!s.done) { if (!draft.circuit && !s.skipped && (s.weight || s.reps)) skipped++; continue; }
         const w = parse(s.weight) ?? 0;
         const r = parse(s.reps);
         const rpe = parse(s.rpe);
@@ -675,90 +730,179 @@ export default function WorkoutLogger({ workout, template, data, onClose, onSave
         const info = exMap.get(ex.exercise_id);
         const sug = suggestions(ex);
         const doneSets: WSet[] = ex.sets.filter((s) => s.done).map((s, i) => ({ exercise_id: ex.exercise_id, exercise_position: 0, set_number: i + 1, set_type: s.set_type, weight_kg: parse(s.weight) || 0, reps: parse(s.reps) || 0, rpe: parse(s.rpe) }));
-        const vol = volume(doneSets);
-        const prevVol = sug.prev ? volume(sug.prev.sets) : null;
         const top = bestE1rm(doneSets, formula);
         const prevTop = sug.prev ? bestE1rm(sug.prev.sets, formula) : null;
-        const ref = sug.ref ?? top;
+        const plan = ex.plan;
+        const target = plan
+          ? `${plan.sets} × ${plan.rep_min === plan.rep_max ? plan.rep_min : `${plan.rep_min}–${plan.rep_max}`}${plan.target_rpe ? ` @ RPE ${plan.target_rpe}` : ""} · rest ${fmtRest(plan.rest_sec ?? settings.default_rest_sec)}`
+          : `Rest ${fmtRest(settings.default_rest_sec)}`;
+        const exNote = info?.notes?.trim() || null;
+        const planNote = plan?.notes?.trim() && plan.notes.trim() !== exNote ? plan.notes.trim() : null;
+        const pinned = exNote && info && !unpinned.has(info.id);
+        // "Last · Thu 3 Dec: 80 × 10, 10, 9 @ 8.5"
+        const lastWork = sug.prev ? sug.prev.sets.filter((x) => x.set_type !== "warmup") : [];
+        const lastTxt = lastWork.length ? (() => {
+          const same = lastWork.every((x) => x.weight_kg === lastWork[0].weight_kg);
+          const body = same ? `${fmtKg(lastWork[0].weight_kg)} × ${lastWork.map((x) => x.reps).join(", ")}` : lastWork.map((x) => `${fmtKg(x.weight_kg)} × ${x.reps}`).join(", ");
+          const r = lastWork[lastWork.length - 1].rpe;
+          const day = new Date(sug.prev!.workout.started_at).toLocaleDateString("en-IE", { weekday: "short", day: "numeric", month: "short" });
+          return `Last · ${day}: ${body}${r != null ? ` @ ${r}` : ""}`;
+        })() : null;
+        const whyShown = whyOpen.has(ex.key);
+        const nextKey = ex.sets.find((x) => !x.done && !x.skipped)?.key;
         let workingN = 0;
         return (
-          <section className="lift-block" key={ex.key}>
-            <div className="lift-head">
-              <div>
-                <h2>{info?.name ?? "Exercise"}</h2>
-                <p className="muted small">
-                  {info ? MUSCLE_LABEL[info.muscle] : ""}
-                  {ex.plan && `, target ${ex.plan.sets} × ${ex.plan.rep_min === ex.plan.rep_max ? ex.plan.rep_min : `${ex.plan.rep_min}–${ex.plan.rep_max}`}${ex.plan.target_rpe ? ` @ RPE ${ex.plan.target_rpe}` : ""}`}
-                  {`, rest ${fmtRest(ex.plan?.rest_sec ?? settings.default_rest_sec)}`}
-                </p>
-              </div>
-              <div className="lift-tools">
-                <button className="icon-btn" aria-label="Move up" disabled={ei === 0} onClick={() => update((d) => { const a = [...d.exercises]; [a[ei - 1], a[ei]] = [a[ei], a[ei - 1]]; return { ...d, exercises: a }; })}>↑</button>
-                <button className="icon-btn" aria-label="Move down" disabled={ei === draft.exercises.length - 1} onClick={() => update((d) => { const a = [...d.exercises]; [a[ei + 1], a[ei]] = [a[ei], a[ei + 1]]; return { ...d, exercises: a }; })}>↓</button>
-                <button className="icon-btn" aria-label="Swap exercise" onClick={() => setPicking({ replaceKey: ex.key })}>⇄</button>
-                <button className="icon-btn" aria-label="Remove exercise" onClick={() => update((d) => ({ ...d, exercises: d.exercises.filter((x) => x.key !== ex.key) }))}>✕</button>
-              </div>
+          <section className="lc" key={ex.key}>
+            <div className="lc-top">
+              {info && <span className="mchip" style={{ ["--c" as string]: muscleColor(info.muscle) }}><i aria-hidden="true" />{MUSCLE_LABEL[info.muscle]}</span>}
+              <span className="lc-ib">
+                <button type="button" aria-label={`${info?.name ?? "Exercise"} history`} className={hist === ex.key ? "on" : ""} onClick={() => setHist(ex.key)}>{Icon.history}</button>
+                <button type="button" aria-label={`${info?.name ?? "Exercise"} options`} aria-haspopup="menu" onClick={(e) => setMenu({ kind: "ex", ek: ex.key, at: e.currentTarget.getBoundingClientRect() })}>{Icon.kebab}</button>
+              </span>
             </div>
+            <h2 className="lc-name">{info?.name ?? "Exercise"}</h2>
+            {info && <p className="lc-eq">{EQUIPMENT_LABEL[info.equipment as Equipment] ?? ""}</p>}
             {ex.swappedFrom && <p className="small lift-swapped">Swapped from {exMap.get(ex.swappedFrom)?.name ?? "the plan"} for this workout only. Your template keeps the original.</p>}
-            {(ex.plan?.notes || info?.notes) && <p className="small lift-note">{ex.plan?.notes || info?.notes}</p>}
-            {sug.presc && (
-              <div className={`coach-box tone-${STATUS_TONE[sug.presc.status]}`}>
-                <div className="coach-top">
-                  <span className="coach-chip">{STATUS_LABEL[sug.presc.status]}</span>
-                  <strong className="coach-head">{sug.presc.headline}</strong>
-                </div>
-                <p className="small">{sug.presc.why}</p>
-              </div>
-            )}
 
-            <div className="set-grid set-head" aria-hidden="true">
-              <span>Set</span><span>Previous</span><span>kg</span><span>Reps</span><span>RPE</span><span />
-            </div>
+            <div className="lc-bar">{Icon.target}<span>{target}</span></div>
+            {noteEdit && noteEdit.exId === ex.exercise_id ? (
+              <div className="lc-note-edit">
+                <textarea className="input" autoFocus value={noteEdit.text} placeholder="Form cues, seat height, grip…" onChange={(e) => setNoteEdit({ ...noteEdit, text: e.target.value })} aria-label="Exercise note" />
+                <div className="lc-note-btns">
+                  <button type="button" className="btn primary" disabled={noteBusy} onClick={saveNote}>{noteBusy ? "Saving…" : "Save note"}</button>
+                  <button type="button" className="link small" onClick={() => setNoteEdit(null)}>Cancel</button>
+                </div>
+              </div>
+            ) : exNote && (pinned ? (
+              <div className="lc-bar pinned">
+                <button type="button" className="lc-bar-main" onClick={() => setNoteEdit({ exId: ex.exercise_id, text: exNote })} aria-label="Edit note">{Icon.pen}<span>{exNote}</span></button>
+                <button type="button" className="lc-pin" aria-label="Unpin note" aria-pressed="true" onClick={() => togglePin(info!.id)}>{Icon.star(true)}</button>
+              </div>
+            ) : (
+              <div className="lc-note-plain">
+                <button type="button" className="lc-bar-main" onClick={() => setNoteEdit({ exId: ex.exercise_id, text: exNote })} aria-label="Edit note"><span>{exNote}</span></button>
+                <button type="button" className="lc-pin" aria-label="Pin note" aria-pressed="false" onClick={() => togglePin(info!.id)}>{Icon.star(false)}</button>
+              </div>
+            ))}
+            {planNote && <p className="lc-plan-note">{planNote}</p>}
+
+            {sug.presc && (
+              <>
+                <div className={`lc-coach tone-${STATUS_TONE[sug.presc.status]}`}>
+                  <span className="chip">{STATUS_LABEL[sug.presc.status]}</span>
+                  <span className="lc-coach-head">{sug.presc.headline}</span>
+                  <button type="button" className="why" aria-expanded={whyShown} onClick={() => setWhyOpen((w) => { const n = new Set(w); if (n.has(ex.key)) n.delete(ex.key); else n.add(ex.key); return n; })}>Why {whyShown ? "▾" : "›"}</button>
+                </div>
+                {whyShown && <p className="lc-why small">{sug.presc.why}</p>}
+              </>
+            )}
+            {lastTxt && <p className="lc-last">{lastTxt}</p>}
+
+            <div className="lc-grid lc-head" aria-hidden="true"><span>Set</span><span>kg</span><span>Reps</span><span>RPE</span><span>Log</span></div>
             {ex.sets.map((s, si) => {
               if (s.set_type !== "warmup") workingN++;
               const ph = placeholderFor(ex, si, sug);
-              const p = prevMatch(ex, si, sug);
-              const w = parse(s.weight || (s.done ? "" : ph.weight));
-              const pct = ref && w && s.set_type !== "warmup" ? Math.round((w / ref) * 100) : null;
+              const label = SET_TYPE_SHORT[s.set_type] || String(workingN);
+              const showRest = !isEdit && draft.restAt === s.key && restLeft != null && restLeft > 0;
               return (
-                <div key={s.key} className={`set-grid set-row${s.done ? " done" : ""}`}>
-                  <button className={`set-no ${s.set_type}`} onClick={() => cycleType(ex.key, s.key)} aria-label={`Set ${si + 1}, ${SET_TYPE_LABEL[s.set_type]}. Tap to change type`}>
-                    {SET_TYPE_SHORT[s.set_type] || workingN}
-                  </button>
-                  <span className="prev">
-                    {p ? `${fmtKg(p.weight_kg)} × ${p.reps}${p.rpe ? ` @${p.rpe}` : ""}` : "–"}
-                  </span>
-                  <span className="kgwrap">
-                    <input className="cell" inputMode="decimal" placeholder={ph.weight} value={s.weight} aria-label="Weight in kg"
-                      onChange={(e) => updSet(ex.key, s.key, (x) => ({ ...x, weight: e.target.value }))} />
-                    {pct != null && <span className="pct" title="Percent of your estimated 1RM">{pct}%</span>}
-                  </span>
-                  <input className="cell" inputMode="numeric" placeholder={ph.reps} value={s.reps} aria-label="Reps"
-                    onChange={(e) => updSet(ex.key, s.key, (x) => ({ ...x, reps: e.target.value }))} />
-                  <input className="cell" inputMode="decimal" placeholder={ph.rpe} value={s.rpe} aria-label="RPE"
-                    onChange={(e) => updSet(ex.key, s.key, (x) => ({ ...x, rpe: e.target.value }))} />
-                  <button className={`check${s.done ? " on" : ""}`} aria-pressed={s.done} aria-label={s.done ? "Untick set" : "Tick set as done"} onClick={() => toggleDone(ex, si, sug)}>
-                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
-                  </button>
+                <div key={s.key}>
+                  <div className={`lc-grid lc-row${s.done ? " done" : ""}${s.skipped ? " skipped" : ""}`}>
+                    <button type="button" className={`lc-no t-${s.set_type}`} aria-haspopup="menu" aria-label={`Set ${si + 1}, ${SET_TYPE_LABEL[s.set_type]}${s.skipped ? ", skipped" : ""}. Options`}
+                      onClick={(e) => setMenu({ kind: "set", ek: ex.key, sk: s.key, at: e.currentTarget.getBoundingClientRect() })}>
+                      {Icon.kebabSm}<span>{label}</span>
+                    </button>
+                    {s.skipped ? (
+                      <button type="button" className="lc-skipped" onClick={() => skipSet(ex.key, s.key)}>Skipped · tap to undo</button>
+                    ) : (
+                      <>
+                        <input className="lc-cell" inputMode="decimal" placeholder={ph.weight} value={s.weight} aria-label="Weight in kg"
+                          onChange={(e) => updSet(ex.key, s.key, (x) => ({ ...x, weight: e.target.value }))} />
+                        <input className="lc-cell" inputMode="numeric" placeholder={ph.reps} value={s.reps} aria-label="Reps"
+                          onChange={(e) => updSet(ex.key, s.key, (x) => ({ ...x, reps: e.target.value }))} />
+                        <input className="lc-cell" inputMode="decimal" placeholder={ph.rpe || "–"} value={s.rpe} aria-label="RPE"
+                          onChange={(e) => updSet(ex.key, s.key, (x) => ({ ...x, rpe: e.target.value }))} />
+                        <button type="button" className={`lc-log${s.done ? " on" : ""}${s.key === nextKey ? " next" : ""}`} aria-pressed={s.done} aria-label={s.done ? "Untick set" : "Log set"} onClick={() => toggleDone(ex, si, sug)}>
+                          {Icon.check}
+                        </button>
+                      </>
+                    )}
+                  </div>
+                  {showRest && (
+                    <div className="lc-rest" role="timer">
+                      <span>Rest <b>{fmtRest(restLeft!)}</b></span>
+                      <i style={{ ["--p" as string]: `${Math.max(0, Math.min(100, 100 - (restLeft! / Math.max(1, draft.restTotal)) * 100))}%` }} aria-hidden="true" />
+                      <button type="button" onClick={() => setDraft((d) => ({ ...d, restEnd: (d.restEnd ?? Date.now()) + 30000, restTotal: d.restTotal + 30 }))}>+30 s</button>
+                    </div>
+                  )}
                 </div>
               );
             })}
-            <div className="lift-actions">
-              <button className="link small" onClick={() => updEx(ex.key, (e) => ({ ...e, sets: [...e.sets, emptySet(e.sets[e.sets.length - 1]?.set_type === "warmup" ? "warmup" : "working")] }))}>+ Add set</button>
+            <div className="lc-foot">
+              <button type="button" onClick={() => updEx(ex.key, (e) => ({ ...e, sets: [...e.sets, emptySet(e.sets[e.sets.length - 1]?.set_type === "warmup" ? "warmup" : "working")] }))}>+ Set</button>
               {ex.sets.some((x) => x.set_type === "warmup")
-                ? <button className="link small" onClick={() => updEx(ex.key, (e) => { const i = e.sets.map((x) => x.set_type).lastIndexOf("warmup"); const a = [...e.sets]; a.splice(i + 1, 0, emptySet("warmup")); return { ...e, sets: a }; })}>+ Warm-up set</button>
-                : <button className="link small" onClick={() => addWarmups(ex, sug)}>+ Warm-ups</button>}
-              {ex.sets.length > 0 && <button className="link small" onClick={() => updEx(ex.key, (e) => ({ ...e, sets: e.sets.slice(0, -1) }))}>Remove last</button>}
+                ? <button type="button" onClick={() => updEx(ex.key, (e) => { const i = e.sets.map((x) => x.set_type).lastIndexOf("warmup"); const a = [...e.sets]; a.splice(i + 1, 0, emptySet("warmup")); return { ...e, sets: a }; })}>+ Warm-up set</button>
+                : <button type="button" onClick={() => addWarmups(ex, sug)}>+ Warm-ups</button>}
+              {top != null && <span className="lc-stat">e1RM <b>{fmtKg(Math.round(top * 10) / 10)}</b>{prevTop ? <> · <Delta v={pctChange(top, prevTop)} /></> : null}</span>}
             </div>
-            {doneSets.length > 0 && (
-              <div className="lift-stats">
-                <span>Volume <strong>{fmtTonnage(vol)}</strong>{prevVol ? <span className="muted"> of {fmtTonnage(prevVol)} last time</span> : null}</span>
-                {top != null && <span>Top e1RM <strong>{fmtKg(Math.round(top * 10) / 10)} kg</strong>{prevTop ? <Delta v={pctChange(top, prevTop)} /> : null}</span>}
-              </div>
-            )}
           </section>
         );
       })}
+
+      {menu && (() => {
+        const ex = draft.exercises.find((e) => e.key === menu.ek);
+        if (!ex) return null;
+        const ei = draft.exercises.indexOf(ex);
+        if (menu.kind === "ex") {
+          const info = exMap.get(ex.exercise_id);
+          const act = (fn: () => void) => () => { fn(); setMenu(null); };
+          return (
+            <Popover at={menu.at} onClose={closeMenu} label={`${info?.name ?? "Exercise"} options`}>
+              <p className="pop-h">{info?.name ?? "Exercise"}</p>
+              <button role="menuitem" onClick={act(() => setNoteEdit({ exId: ex.exercise_id, text: info?.notes ?? "" }))}>{Icon.note}{info?.notes ? "Edit note" : "Add a note"}</button>
+              <button role="menuitem" disabled={ei === 0} onClick={act(() => moveEx(ei, -1))}>{Icon.up}Move up</button>
+              <button role="menuitem" disabled={ei === draft.exercises.length - 1} onClick={act(() => moveEx(ei, 1))}>{Icon.down}Move down</button>
+              <button role="menuitem" onClick={act(() => setPicking({ replaceKey: ex.key }))}>{Icon.swap}Swap for today</button>
+              <button role="menuitem" onClick={act(() => addWarmups(ex, suggestions(ex)))}>{Icon.flame}Add warm-ups</button>
+              <hr />
+              <button role="menuitem" className="danger" onClick={act(() => update((d) => ({ ...d, exercises: d.exercises.filter((x) => x.key !== ex.key) })))}>{Icon.bin}Remove from workout</button>
+            </Popover>
+          );
+        }
+        const s = ex.sets.find((x) => x.key === menu.sk);
+        if (!s) return null;
+        const si = ex.sets.indexOf(s);
+        const act = (fn: () => void) => () => { fn(); setMenu(null); };
+        const TYPES: { t: SetType; d: string }[] = [
+          { t: "working", d: "Straight sets that count for progress" },
+          { t: "warmup", d: "Not counted in volume or e1RM" },
+          { t: "drop", d: "Strip the weight and go again, no rest" },
+          { t: "failure", d: "Taken all the way to failure" },
+        ];
+        return (
+          <Popover at={menu.at} onClose={closeMenu} label={`Set ${si + 1} options`}>
+            <p className="pop-h">Set {si + 1}</p>
+            <button role="menuitem" onClick={act(() => addSetBelow(ex.key, s.key))}>{Icon.addBelow}Add set below</button>
+            <button role="menuitem" onClick={act(() => dupSet(ex.key, s.key))}>{Icon.dup}Duplicate set</button>
+            {!isEdit && <button role="menuitem" disabled={s.done} onClick={act(() => skipSet(ex.key, s.key))}>{Icon.skip}{s.skipped ? "Unskip set" : "Skip set"}</button>}
+            <button role="menuitem" className="danger" onClick={act(() => delSet(ex.key, s.key))}>{Icon.bin}Delete set</button>
+            <p className="pop-h" style={{ marginTop: 8 }}>Set type</p>
+            {TYPES.map(({ t, d }) => (
+              <button key={t} role="menuitemradio" aria-checked={s.set_type === t} className="pop-type" onClick={act(() => setType(ex.key, s.key, t))}>
+                <span className={s.set_type === t ? "ok" : "tag"}>{s.set_type === t ? "✓" : SET_TYPE_SHORT[t] || "·"}</span>
+                <span><b>{SET_TYPE_LABEL[t]}</b><small>{d}</small></span>
+              </button>
+            ))}
+          </Popover>
+        );
+      })()}
+
+      {(() => {
+        const ex = hist ? draft.exercises.find((e) => e.key === hist) : null;
+        return (
+          <LiftHistorySheet open={ex != null} exercise={ex ? exMap.get(ex.exercise_id) ?? null : null} workouts={workouts} formula={formula}
+            excludeId={draft.id} before={draft.started_at} onClose={closeHist} onCopy={(sets) => ex && copyInto(ex.key, sets)} />
+        );
+      })()}
 
       {!circuit && <button className="btn ghost block" style={{ marginTop: 14 }} onClick={() => setPicking({})}>+ Add exercise</button>}
 

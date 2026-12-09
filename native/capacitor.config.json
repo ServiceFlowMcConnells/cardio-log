@@ -7,7 +7,7 @@
     "cleartext": false
   },
   "android": {
-    "backgroundColor": "#17212B"
+    "backgroundColor": "#151515"
   },
   "plugins": {
     "SystemBars": {
