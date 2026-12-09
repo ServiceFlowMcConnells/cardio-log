@@ -34,8 +34,8 @@ jobs:
         run: |
           npx cap add android
           npx capacitor-assets generate --android \
-            --iconBackgroundColor '#17212B' --iconBackgroundColorDark '#17212B' \
-            --splashBackgroundColor '#17212B' --splashBackgroundColorDark '#17212B'
+            --iconBackgroundColor '#1F242B' --iconBackgroundColorDark '#1F242B' \
+            --splashBackgroundColor '#13171C' --splashBackgroundColorDark '#13171C'
           node patch-android.mjs
           npx cap sync android
 
@@ -73,5 +73,5 @@ jobs:
         run: |
           gh release create "android-v1.0.${{ github.run_number }}" RLNTLS.apk \
             --title "RLNTLS for Android 1.0.${{ github.run_number }}" \
-            --notes "Install RLNTLS.apk on your phone. New: Kata is now RLNTLS, with a new icon (including an Android 13+ themed icon), splash screen and the navy and red colour scheme." \
+            --notes "Install RLNTLS.apk on your phone. New: the app icon and splash screen in the blue-tinted charcoal to match the app." \
             --latest
