@@ -1791,7 +1791,7 @@ select.input { appearance: auto; }
 .cb-ramp li { display: grid; justify-items: center; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; min-width: 58px; }
 .cb-ramp li .num, .cb-ramp li > span:first-child { font-weight: 700; }
 .cb-ramp li:last-child { border-style: dashed; }
-.comeback-strip { margin: 10px 0 0; padding: 8px 12px; border-radius: 10px; background: color-mix(in srgb, var(--deload) 12%, transparent); }
+.comeback-strip { margin: 10px 0 0; padding: 8px 12px; border-radius: 10px; background: color-mix(in srgb, var(--ink) 6%, transparent); }
 .comeback-prompt { margin-top: 10px; display: grid; gap: 6px; border-left: 3px solid var(--warn, #d9822b); }
 .comeback-prompt p { margin: 0; }
 .cp-btns { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
@@ -1883,7 +1883,6 @@ select.input { appearance: auto; }
 .lc-log { width: 36px; height: 36px; border-radius: 9px; border: 2px solid color-mix(in srgb, var(--muted) 70%, transparent); background: none; display: grid; place-items: center; justify-self: center; color: transparent; padding: 0; }
 .lc-log.next { border-color: var(--in); }
 .lc-log.on { background: var(--in); border-color: var(--in); color: var(--panel); }
-.lc-row.done .lc-cell { background: color-mix(in srgb, var(--in) 16%, var(--ground)); }
 .lc-row.skipped .lc-no { opacity: 0.5; }
 .lc-skipped { grid-column: 2 / -1; height: 42px; border: 1px dashed var(--line); border-radius: 8px; background: none; color: var(--muted); font-size: 0.84rem; }
 .lc-foot { display: flex; align-items: center; gap: 16px; margin-top: 4px; padding-top: 4px; font-size: 0.84rem; }
@@ -1927,3 +1926,37 @@ select.input { appearance: auto; }
 .lh-recs > div { display: grid; gap: 2px; background: color-mix(in srgb, var(--ink) 6%, transparent); border-radius: 10px; padding: 10px; }
 .lh-recs strong { font-size: 1.15rem; }
 .ink { color: var(--ink); }
+
+
+/* ---------- Workout screen, calmer: one status line, a compact grey timer, one plan line per exercise ---------- */
+.wk-status { display: flex; align-items: center; gap: 8px; width: 100%; background: none; border: 0; color: var(--muted); font: inherit; font-size: 0.82rem; line-height: 1.35; text-align: left; padding: 0 0 10px; }
+.wk-status b { color: var(--ink); font-weight: 600; }
+.ws-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--band, var(--muted)); }
+.ws-dot.none { background: none; border: 1.5px solid var(--muted); }
+.ws-chev { margin-left: auto; padding-left: 6px; font-size: 1.1rem; }
+.wk-status + .ready-strip { margin: 0 0 10px; }
+.sticky-timer { background: var(--panel); color: var(--ink); min-height: 0; padding: 8px 8px 10px 14px; border-radius: 12px; box-shadow: 0 4px 14px rgb(0 0 0 / 0.14); }
+.sticky-timer .rest-label { display: flex; align-items: baseline; gap: 8px; flex: 1; min-width: 0; }
+.sticky-timer .clock { font-size: 1.9rem; }
+.sticky-timer .clock.running { color: var(--ink); }
+.sticky-timer.ending .clock.running { color: var(--signal); }
+.sticky-timer .st-k { font-size: 0.7rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.sticky-timer .st-w { font-size: 0.78rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sticky-timer .rest-fill { top: auto; height: 3px; background: color-mix(in srgb, var(--ink) 50%, transparent); }
+.sticky-timer.ending .rest-fill { background: var(--signal); }
+.sticky-timer .rest-btns button { background: color-mix(in srgb, var(--ink) 9%, transparent); min-height: 34px; }
+.sticky-timer .btn { min-height: 38px; }
+.sticky-timer.over { background: var(--in); color: #fff; }
+.sticky-timer.over .st-k, .sticky-timer.over .st-w { color: rgb(255 255 255 / 0.85); }
+.lc-mus { font-size: 0.7rem; font-weight: 800; letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted); }
+.lc-mus + .lc-ib { margin-left: auto; }
+.lc-top:has(.lc-mus) + .lc-name { margin-top: 2px; }
+.lc-bar b { font-weight: 700; margin-right: 2px; }
+.lc-sub { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.lc-tag { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--in); }
+.lc-sub.tone-warn .lc-tag { color: var(--pr); }
+.lc-sub.tone-bad .lc-tag { color: var(--over); }
+.lc-sub.tone-neutral .lc-tag { color: var(--muted); }
+.lc-sub .why { margin-left: auto; background: none; border: 0; color: var(--muted); font-size: 0.8rem; padding: 4px 0 4px 8px; }
+.lc-row.done .lc-cell { background: var(--ground); color: var(--muted); }
+.lc-row.done .lc-no { color: var(--muted); }

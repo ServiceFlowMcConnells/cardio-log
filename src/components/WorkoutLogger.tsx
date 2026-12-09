@@ -355,6 +355,7 @@ export default function WorkoutLogger({ workout, template, data, onClose, onSave
   const closeHist = useCallback(() => setHist(null), []);
   useBackHandler(hist != null, closeHist);
   const [whyOpen, setWhyOpen] = useState<Set<string>>(new Set());
+  const [statusOpen, setStatusOpen] = useState(false);
   const [noteEdit, setNoteEdit] = useState<{ exId: string; text: string } | null>(null);
   const [noteBusy, setNoteBusy] = useState(false);
   const UNPIN_KEY = "rlntls:unpinned-notes";
@@ -586,50 +587,23 @@ export default function WorkoutLogger({ workout, template, data, onClose, onSave
         <button className="btn ghost" onClick={discard}>{isEdit ? "Close" : confirm === "discard" ? "Discard?" : "Discard"}</button>
       </div>
 
-      {!isEdit ? (
-        <div className={`timer sticky-timer${restLeft != null && restLeft <= 0 ? " over" : ""}`} role={restLeft != null ? "timer" : undefined} aria-live="polite">
-          {restLeft != null ? (
-            <>
-              <div className="rest-fill" style={{ width: `${Math.max(0, Math.min(100, (restLeft / Math.max(1, draft.restTotal)) * 100))}%` }} />
-              <span className="rest-label">
-                <span className="clock running">{restLeft > 0 ? fmtRest(restLeft) : "Go"}</span>
-                <span className="small" style={{ display: "block", opacity: 0.85, marginTop: 4 }}>
-                  {restLeft > 0 ? "Resting" : "Rest over"}, workout {fmtClock(now - new Date(draft.started_at).getTime())}
-                </span>
-              </span>
-              <span className="rest-btns">
-                <button onClick={() => setDraft((d) => ({ ...d, restEnd: (d.restEnd ?? Date.now()) - 15000 }))} aria-label="15 seconds less">−15</button>
-                <button onClick={() => setDraft((d) => ({ ...d, restEnd: (d.restEnd ?? Date.now()) + 15000, restTotal: d.restTotal + 15 }))} aria-label="15 seconds more">+15</button>
-                <button onClick={() => setDraft((d) => ({ ...d, restEnd: null }))}>Skip</button>
-              </span>
-            </>
-          ) : (
-            <>
-              <span>
-                <span className="clock running">{fmtClock(now - new Date(draft.started_at).getTime())}</span>
-                <span className="small" style={{ display: "block", opacity: 0.8, marginTop: 4 }}>
-                  {timedCfg && draft.timer ? `${draft.timer.taps.length} ${timedCfg.format === "emom" ? `of ${timedCfg.rounds} done` : `round${draft.timer.taps.length === 1 ? "" : "s"}`}` : circuit ? `Round ${Math.min(roundsDone + 1, totalRounds)} of ${totalRounds}, ${roundsDone} done` : `${doneCount} working set${doneCount === 1 ? "" : "s"}, ${fmtTonnage(liveVolume)}`}
-                </span>
-              </span>
-              <button className="btn primary" onClick={finish} disabled={busy}>{busy ? "Saving…" : "Finish"}</button>
-            </>
-          )}
-        </div>
-      ) : (
-        <div className="grid c2">
-          <label className="field">
-            <span>Started</span>
-            <input className="input" type="datetime-local" value={toLocalInput(new Date(draft.started_at))}
-              onChange={(e) => { const d = new Date(e.target.value); if (!Number.isNaN(d.getTime())) update((x) => ({ ...x, started_at: d.toISOString() })); }} />
-          </label>
-          <label className="field">
-            <span>Duration (min)</span>
-            <input className="input" inputMode="decimal" value={draft.duration} onChange={(e) => update((d) => ({ ...d, duration: e.target.value }))} />
-          </label>
-        </div>
-      )}
-
-      {!isEdit && !draft.circuit && (planAdj ? (
+      {!isEdit && !draft.circuit && (() => {
+        const cbText = comeback && !cbPrompt ? `Easing back ${comeback.index} of ${comeback.of} · about ${Math.round(comeback.factor * cbScale * 100)}% of last weights, stop by RPE ${comeback.rpe}${cbScale < 1 ? " (10% off after a hard set)" : ""}` : null;
+        if (!planAdj) return (
+          <button type="button" className="wk-status" onClick={onScan}>
+            <span className="ws-dot none" aria-hidden="true" />
+            <span><b>No readiness scan</b> · take one to adjust loads{cbText ? ` · ${cbText}` : ""}</span>
+            <span className="ws-chev" aria-hidden="true">›</span>
+          </button>
+        );
+        return (
+          <>
+            <button type="button" className="wk-status" aria-expanded={statusOpen} onClick={() => setStatusOpen((o) => !o)}>
+              <span className={`ws-dot band-${planAdj.band}`} aria-hidden="true" />
+              <span><b>{BAND_LABEL[planAdj.band]} {planAdj.score}</b>{draft.useAdj ? "" : " · full plan"}{cbText ? ` · ${cbText}` : ""}</span>
+              <span className="ws-chev" aria-hidden="true">{statusOpen ? "▾" : "›"}</span>
+            </button>
+            {statusOpen && (
         <div className={`ready-strip band-${planAdj.band}`}>
           <span className="ready-score sm">{planAdj.score}</span>
           <span style={{ flex: 1 }}>
@@ -652,16 +626,53 @@ export default function WorkoutLogger({ workout, template, data, onClose, onSave
             {draft.useAdj ? "Use full plan" : "Apply"}
           </button>
         </div>
+            )}
+          </>
+        );
+      })()}
+      {!isEdit ? (
+        <div className={`timer sticky-timer${restLeft != null && restLeft <= 0 ? " over" : ""}${restLeft != null && restLeft > 0 && restLeft <= 10 ? " ending" : ""}`} role={restLeft != null ? "timer" : undefined} aria-live="polite">
+          {restLeft != null ? (
+            <>
+              <div className="rest-fill" style={{ width: `${Math.max(0, Math.min(100, 100 - (restLeft / Math.max(1, draft.restTotal)) * 100))}%` }} />
+              <span className="rest-label">
+                <span className="st-k">{restLeft > 0 ? "Rest" : "Rest over"}</span>
+                <span className="clock running">{restLeft > 0 ? fmtRest(restLeft) : "Go"}</span>
+                <span className="st-w">workout {fmtClock(now - new Date(draft.started_at).getTime())}</span>
+              </span>
+              <span className="rest-btns">
+                <button onClick={() => setDraft((d) => ({ ...d, restEnd: (d.restEnd ?? Date.now()) - 15000 }))} aria-label="15 seconds less">−15</button>
+                <button onClick={() => setDraft((d) => ({ ...d, restEnd: (d.restEnd ?? Date.now()) + 15000, restTotal: d.restTotal + 15 }))} aria-label="15 seconds more">+15</button>
+                <button onClick={() => setDraft((d) => ({ ...d, restEnd: null }))}>Skip</button>
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="rest-label">
+                <span className="clock running">{fmtClock(now - new Date(draft.started_at).getTime())}</span>
+                <span className="st-w">
+                  {timedCfg && draft.timer ? `${draft.timer.taps.length} ${timedCfg.format === "emom" ? `of ${timedCfg.rounds} done` : `round${draft.timer.taps.length === 1 ? "" : "s"}`}` : circuit ? `Round ${Math.min(roundsDone + 1, totalRounds)} of ${totalRounds}, ${roundsDone} done` : `${doneCount} working set${doneCount === 1 ? "" : "s"}, ${fmtTonnage(liveVolume)}`}
+                </span>
+              </span>
+              <button className="btn primary" onClick={finish} disabled={busy}>{busy ? "Saving…" : "Finish"}</button>
+            </>
+          )}
+        </div>
       ) : (
-        <button className="ready-strip none" onClick={onScan}>
-          <span style={{ flex: 1, textAlign: "left" }}>No readiness scan today. <span className="small">Take one to adjust loads.</span></span>
-          <span aria-hidden="true">›</span>
-        </button>
-      ))}
-      {error && <p className="error panel" role="alert" style={{ marginTop: 10 }}>{error}</p>}
-      {comeback && !cbPrompt && !draft.circuit && (
-        <p className="comeback-strip small"><strong>Easing back in · {comeback.index} of {comeback.of}</strong> · about {Math.round(comeback.factor * cbScale * 100)}% of your last weights, stop by RPE {comeback.rpe}{cbScale < 1 ? " (10% off after a hard set)" : ""}.</p>
+        <div className="grid c2">
+          <label className="field">
+            <span>Started</span>
+            <input className="input" type="datetime-local" value={toLocalInput(new Date(draft.started_at))}
+              onChange={(e) => { const d = new Date(e.target.value); if (!Number.isNaN(d.getTime())) update((x) => ({ ...x, started_at: d.toISOString() })); }} />
+          </label>
+          <label className="field">
+            <span>Duration (min)</span>
+            <input className="input" inputMode="decimal" value={draft.duration} onChange={(e) => update((d) => ({ ...d, duration: e.target.value }))} />
+          </label>
+        </div>
       )}
+
+      {error && <p className="error panel" role="alert" style={{ marginTop: 10 }}>{error}</p>}
       {cbPrompt && (
         <div className="panel comeback-prompt" role="alert">
           <strong>{cbPrompt.name} came in at RPE {cbPrompt.rpe}.</strong>
@@ -746,12 +757,20 @@ export default function WorkoutLogger({ workout, template, data, onClose, onSave
           return `Last · ${day}: ${body}${r != null ? ` @ ${r}` : ""}`;
         })() : null;
         const whyShown = whyOpen.has(ex.key);
+        // Today's plan from the coach, in the same shape as the template target: "2 × 7 @ RPE 7 · 75 kg · rest 2:00"
+        const pr = sug.presc;
+        const today = pr ? (() => {
+          const reps = pr.reps.length && pr.reps.every((r) => r === pr.reps[0]) ? `${pr.reps.length} × ${pr.reps[0]}` : pr.reps.join(", ");
+          const kg = pr.weights && pr.weights.some((w) => w !== pr.weights![0]) ? pr.weights.map((w) => fmtKg(w)).join(" / ") + " kg" : pr.weight != null ? `${fmtKg(pr.weight)} kg` : null;
+          return `${reps}${pr.rpe != null ? ` @ RPE ${pr.rpe}` : ""}${kg ? ` · ${kg}` : ""} · rest ${fmtRest(plan?.rest_sec ?? settings.default_rest_sec)}`;
+        })() : null;
+        const lighterDay = pr != null && ["easy", "deload", "recover", "comeback", "readiness_hold"].includes(pr.status);
         const nextKey = ex.sets.find((x) => !x.done && !x.skipped)?.key;
         let workingN = 0;
         return (
           <section className="lc" key={ex.key}>
             <div className="lc-top">
-              {info && <span className="mchip" style={{ ["--c" as string]: muscleColor(info.muscle) }}><i aria-hidden="true" />{MUSCLE_LABEL[info.muscle]}</span>}
+              {info && <span className="lc-mus">{MUSCLE_LABEL[info.muscle]}</span>}
               <span className="lc-ib">
                 <button type="button" aria-label={`${info?.name ?? "Exercise"} history`} className={hist === ex.key ? "on" : ""} onClick={() => setHist(ex.key)}>{Icon.history}</button>
                 <button type="button" aria-label={`${info?.name ?? "Exercise"} options`} aria-haspopup="menu" onClick={(e) => setMenu({ kind: "ex", ek: ex.key, at: e.currentTarget.getBoundingClientRect() })}>{Icon.kebab}</button>
@@ -761,7 +780,7 @@ export default function WorkoutLogger({ workout, template, data, onClose, onSave
             {info && <p className="lc-eq">{EQUIPMENT_LABEL[info.equipment as Equipment] ?? ""}</p>}
             {ex.swappedFrom && <p className="small lift-swapped">Swapped from {exMap.get(ex.swappedFrom)?.name ?? "the plan"} for this workout only. Your template keeps the original.</p>}
 
-            <div className="lc-bar">{Icon.target}<span>{target}</span></div>
+            <div className="lc-bar">{Icon.target}<span>{today ? <><b>Today</b> {today}</> : target}</span></div>
             {noteEdit && noteEdit.exId === ex.exercise_id ? (
               <div className="lc-note-edit">
                 <textarea className="input" autoFocus value={noteEdit.text} placeholder="Form cues, seat height, grip…" onChange={(e) => setNoteEdit({ ...noteEdit, text: e.target.value })} aria-label="Exercise note" />
@@ -783,14 +802,13 @@ export default function WorkoutLogger({ workout, template, data, onClose, onSave
             ))}
             {planNote && <p className="lc-plan-note">{planNote}</p>}
 
-            {sug.presc && (
+            {pr && (
               <>
-                <div className={`lc-coach tone-${STATUS_TONE[sug.presc.status]}`}>
-                  <span className="chip">{STATUS_LABEL[sug.presc.status]}</span>
-                  <span className="lc-coach-head">{sug.presc.headline}</span>
+                <div className={`lc-sub tone-${STATUS_TONE[pr.status]}`}>
+                  <span className="lc-tag">{STATUS_LABEL[pr.status]}</span>
                   <button type="button" className="why" aria-expanded={whyShown} onClick={() => setWhyOpen((w) => { const n = new Set(w); if (n.has(ex.key)) n.delete(ex.key); else n.add(ex.key); return n; })}>Why {whyShown ? "▾" : "›"}</button>
                 </div>
-                {whyShown && <p className="lc-why small">{sug.presc.why}</p>}
+                {whyShown && <p className="lc-why small">{pr.why}{plan ? ` Template: ${target}.` : ""}</p>}
               </>
             )}
             {lastTxt && <p className="lc-last">{lastTxt}</p>}
@@ -831,7 +849,7 @@ export default function WorkoutLogger({ workout, template, data, onClose, onSave
               {ex.sets.some((x) => x.set_type === "warmup")
                 ? <button type="button" onClick={() => updEx(ex.key, (e) => { const i = e.sets.map((x) => x.set_type).lastIndexOf("warmup"); const a = [...e.sets]; a.splice(i + 1, 0, emptySet("warmup")); return { ...e, sets: a }; })}>+ Warm-up set</button>
                 : <button type="button" onClick={() => addWarmups(ex, sug)}>+ Warm-ups</button>}
-              {top != null && <span className="lc-stat">e1RM <b>{fmtKg(Math.round(top * 10) / 10)}</b>{prevTop ? <> · <Delta v={pctChange(top, prevTop)} /></> : null}</span>}
+              {top != null && <span className="lc-stat">e1RM <b>{fmtKg(Math.round(top * 10) / 10)}</b>{prevTop && !lighterDay && !comeback ? <> · <Delta v={pctChange(top, prevTop)} /></> : null}</span>}
             </div>
           </section>
         );
