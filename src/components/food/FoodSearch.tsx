@@ -102,7 +102,7 @@ export default function FoodSearch({ nutri, onPick, recipes = true, query, setQu
   }
   const [db, setDb] = useState<DbFood[] | null>(null);
   const [dbErr, setDbErr] = useState(false);
-  const [branded, setBranded] = useState<{ q: string; results: DbFood[] } | null>(null);
+  const [branded, setBranded] = useState<{ q: string; results: DbFood[]; deep: "busy" | "done" | "failed" } | null>(null);
   const [brandBusy, setBrandBusy] = useState(false);
   const [brandErr, setBrandErr] = useState<string | null>(null);
   const q = query.trim();
@@ -133,12 +133,33 @@ export default function FoodSearch({ nutri, onPick, recipes = true, query, setQu
     if (q.length < 2) return;
     setBrandBusy(true);
     setBrandErr(null);
+    // Products whose name and brand contain every word you typed come first; otherwise Irish, UK, then anywhere
+    const rank = (list: DbFood[]) => {
+      const hit = (d: DbFood) => matchScore(`${d.name} ${d.brand ?? ""}`, q) >= 0;
+      return [...list.filter(hit), ...list.filter((d) => !hit(d))];
+    };
+    let quick: DbFood[] = [];
     try {
-      setBranded({ q, results: await searchBranded(q) });
+      quick = rank(await searchBranded(q));
+      setBranded({ q, results: quick, deep: "busy" });
     } catch (e) {
       setBrandErr(e instanceof Error ? e.message : "Search failed.");
     } finally {
       setBrandBusy(false);
+    }
+    // Then look further with the classic search and add anything new underneath
+    try {
+      const more = await searchBranded(q, true);
+      setBranded((b) => {
+        if (b && b.q !== q) return b; // a newer search has started
+        const base = b ? b.results : quick;
+        const seen = new Set(base.map((d) => d.ref));
+        const extra = rank(more.filter((d) => !seen.has(d.ref)));
+        return { q, results: [...base, ...extra], deep: "done" };
+      });
+      setBrandErr(null);
+    } catch {
+      setBranded((b) => (b && b.q === q ? { ...b, deep: "failed" } : b ?? { q, results: quick, deep: "failed" }));
     }
   }
 
@@ -225,7 +246,9 @@ export default function FoodSearch({ nutri, onPick, recipes = true, query, setQu
               {!showBranded ? (
                 <button className="btn ghost block" disabled={brandBusy} onClick={findBranded}>{brandBusy ? "Searching…" : `Search branded foods for "${q}"`}</button>
               ) : branded!.results.length === 0 ? (
-                <p className="muted small">Nothing found. Try the brand and product, e.g. "Avonmore milk", or add it as a new food from the label.</p>
+                branded!.deep === "busy"
+                  ? <p className="muted small">Nothing yet. Looking further…</p>
+                  : <p className="muted small">Nothing found. Try the brand and product, e.g. "Avonmore milk", scan the barcode, or add it as a new food from the label.</p>
               ) : (
                 <div className="panel list-panel">
                   {branded!.results.map((d) => (
@@ -235,6 +258,7 @@ export default function FoodSearch({ nutri, onPick, recipes = true, query, setQu
                   ))}
                 </div>
               )}
+              {showBranded && branded!.results.length > 0 && branded!.deep === "busy" && <p className="muted small" style={{ marginTop: 6 }}>Looking further for more matches…</p>}
               {brandErr && <p className="error">{brandErr}</p>}
               {showBranded && <p className="muted small" style={{ marginTop: 6 }}>Crowd-sourced data: check it against the label the first time you use it.</p>}
             </>

@@ -502,9 +502,10 @@ export function loadFoodDb(): Promise<DbFood[]> {
   return dbLoading;
 }
 
-/** Branded foods from Open Food Facts (Irish and UK products first). */
-export async function searchBranded(q: string): Promise<DbFood[]> {
-  const { data, error } = await supabase.functions.invoke("food-search", { body: { q } });
+/** Branded foods from Open Food Facts (Irish, then UK, then anywhere). `deep` runs the slower classic search, which
+ *  matches words differently and finds products the quick one misses. */
+export async function searchBranded(q: string, deep = false): Promise<DbFood[]> {
+  const { data, error } = await supabase.functions.invoke("food-search", { body: deep ? { q, deep: true } : { q } });
   if (error) throw new Error("Couldn't reach Open Food Facts. Try again in a moment.");
   return ((data as { results?: DbFood[] })?.results ?? []).map((x) => ({ ...x, source: "off" as const }));
 }

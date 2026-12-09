@@ -1,7 +1,8 @@
 // Branded food search via Open Food Facts (Irish products first, then UK). Signed-in users only (verify_jwt).
-// POST { q } for a text search, or { code } for a barcode. Returns per-100 g values (per 100 ml for liquids).
+// POST { q } for a quick text search, { q, deep: true } for a slower, wider one (the classic search, which matches
+// differently, plus products not tagged as sold here), or { code } for a barcode. Returns per-100 g values (per 100 ml for liquids).
 const UA = "TrainingLog/1.0 (personal training app)";
-const FIELDS = "code,product_name,brands,nutriments,serving_size,serving_quantity,serving_quantity_unit,quantity,product_quantity,product_quantity_unit,nutrition_data_per";
+const FIELDS = "code,product_name,product_name_en,generic_name,brands,nutriments,serving_size,serving_quantity,serving_quantity_unit,quantity,product_quantity,product_quantity_unit,nutrition_data_per";
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
@@ -12,14 +13,24 @@ type P = Record<string, unknown>;
 const num = (v: unknown) => { const n = typeof v === "number" ? v : parseFloat(String(v ?? "")); return Number.isFinite(n) ? n : null; };
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
+/** Search-a-licious gives brands as taxonomy ids ("xx:dublin-meat-co", "xx:Aunt Bessie's"): back to a name. */
+export function tidyBrand(v: unknown): string | null {
+  let b = String(v ?? "").trim().replace(/^[a-z]{2}:/, "").trim();
+  if (!b) return null;
+  if (!/[A-Z]/.test(b)) b = b.replace(/[-_]+/g, " ").replace(/\s+/g, " ").replace(/(^|\s)(\p{L})/gu, (_, a, c) => a + c.toUpperCase());
+  return b;
+}
+/** A text field that may come back as a string or as { main, en, … } per language. */
+const text = (v: unknown) => (v && typeof v === "object" ? String((v as P).en ?? (v as P).main ?? Object.values(v as P)[0] ?? "") : String(v ?? "")).trim();
+
 function toFood(p: P) {
   const nu = (p.nutriments ?? {}) as P;
   let kcal = num(nu["energy-kcal_100g"]);
   if (kcal == null) { const kj = num(nu["energy-kj_100g"]) ?? num(nu["energy_100g"]); if (kj != null) kcal = kj / 4.184; }
-  const name = String(p.product_name ?? "").trim();
+  const name = text(p.product_name) || text(p.product_name_en) || text(p.generic_name);
   if (kcal == null || !name || !p.code) return null;
   const brands = Array.isArray(p.brands) ? p.brands : String(p.brands ?? "").split(",");
-  const brand = String(brands[0] ?? "").trim() || null;
+  const brand = tidyBrand(brands[0]);
   let sq = num(p.serving_quantity);
   const unit = String(p.serving_quantity_unit ?? "g").toLowerCase();
   let label = sq && sq > 0 && p.serving_size ? String(p.serving_size).slice(0, 40) : null;
@@ -48,49 +59,60 @@ function toFood(p: P) {
   };
 }
 
-// Text search: Search-a-licious (search.openfoodfacts.org; the country field is `countries` since Dec 2026,
-// it was `countries_tags`) first; if that's down or erroring, the classic
-// world.openfoodfacts.org search. Each request gives up after a few seconds so one slow service can't hang the app.
-async function search(q: string, country: string, size: number): Promise<P[]> {
-  try {
-    const url = `https://search.openfoodfacts.org/search?q=${encodeURIComponent(`${q} countries:"en:${country}"`)}&page_size=${size}&langs=en&fields=${FIELDS}`;
-    const r = await fetch(url, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(6000) });
-    if (!r.ok) throw new Error(`search-a-licious ${r.status}`);
-    const hits = ((await r.json()).hits ?? []) as P[];
-    return hits;
-  } catch (e) {
-    console.error(`food-search: ${e instanceof Error ? e.message : e} (${country}); trying the classic search`);
-    return legacy(q, country, size);
-  }
+// Quick search: Search-a-licious (search.openfoodfacts.org; the country field is `countries` since Dec 2026, it was
+// `countries_tags`). Deep search: the classic world.openfoodfacts.org search, which matches words differently and often
+// finds products the quick one misses. Each request gives up after a few seconds so one slow service can't hang the app.
+async function sal(q: string, country: string | null, size: number): Promise<P[]> {
+  const query = country ? `${q} countries:"en:${country}"` : q;
+  const url = `https://search.openfoodfacts.org/search?q=${encodeURIComponent(query)}&page_size=${size}&langs=en&fields=${FIELDS}`;
+  const r = await fetch(url, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(6000) });
+  if (!r.ok) throw new Error(`search-a-licious ${r.status}`);
+  return ((await r.json()).hits ?? []) as P[];
 }
 
-async function legacy(q: string, country: string, size: number): Promise<P[]> {
-  const params = new URLSearchParams({
-    search_terms: q, search_simple: "1", action: "process", json: "1", page_size: String(size), fields: FIELDS,
-    tagtype_0: "countries", tag_contains_0: "contains", tag_0: country,
-  });
+async function legacy(q: string, country: string | null, size: number): Promise<P[]> {
+  const params = new URLSearchParams({ search_terms: q, search_simple: "1", action: "process", json: "1", page_size: String(size), fields: FIELDS, sort_by: "unique_scans_n" });
+  if (country) { params.set("tagtype_0", "countries"); params.set("tag_contains_0", "contains"); params.set("tag_0", country); }
   const r = await fetch(`https://world.openfoodfacts.org/cgi/search.pl?${params}`, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(9000) });
-  if (!r.ok) { console.error(`food-search: classic search ${r.status} (${country})`); throw new Error(`classic search ${r.status}`); }
+  if (!r.ok) throw new Error(`classic search ${r.status}`);
   return ((await r.json()).products ?? []) as P[];
+}
+
+/** Run the searches together and keep them in this order: Irish first, then UK, then anywhere. */
+async function gather(label: string, jobs: [string, Promise<P[]>][]) {
+  const done = await Promise.allSettled(jobs.map((j) => j[1]));
+  const counts: string[] = [];
+  const out: P[] = [];
+  done.forEach((d, i) => {
+    if (d.status === "fulfilled") { out.push(...d.value); counts.push(`${jobs[i][0]} ${d.value.length}`); }
+    else { counts.push(`${jobs[i][0]} failed`); console.error(`food-search ${jobs[i][0]}: ${d.reason instanceof Error ? d.reason.message : d.reason}`); }
+  });
+  console.log(`food-search ${label}: ${counts.join(", ")}`);
+  if (done.every((d) => d.status === "rejected")) throw new Error("Open Food Facts didn't answer");
+  return out;
 }
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
-    const { q, code } = await req.json().catch(() => ({}));
+    const { q, code, deep } = await req.json().catch(() => ({}));
     if (code && /^\d{6,14}$/.test(String(code))) {
       const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}?fields=${FIELDS}`, { headers: { "User-Agent": UA } });
       const j = r.ok ? await r.json() : null;
       const f = j?.product ? toFood({ ...j.product, code }) : null;
       return Response.json({ results: f ? [f] : [] }, { headers: cors });
     }
-    const term = String(q ?? "").trim().slice(0, 80).replace(/["\\:]/g, " ");
+    const term = String(q ?? "").trim().slice(0, 80).replace(/["\\:()[\]{}^~*?!+\-]/g, " ").replace(/\s+/g, " ").trim();
     if (term.length < 2) return Response.json({ results: [] }, { headers: cors });
-    const [ie, uk] = await Promise.allSettled([search(term, "ireland", 25), search(term, "united-kingdom", 15)]);
-    if (ie.status === "rejected" && uk.status === "rejected") throw ie.reason;
+    const hits = deep
+      ? await gather(`deep "${term}"`, [["classic IE", legacy(term, "ireland", 40)], ["classic UK", legacy(term, "united-kingdom", 30)], ["classic world", legacy(term, null, 30)]])
+      : await gather(`"${term}"`, [["IE", sal(term, "ireland", 40)], ["UK", sal(term, "united-kingdom", 30)], ["world", sal(term, null, 30)]]).catch(async (e) => {
+          console.error(`food-search: quick search down (${e.message}); trying the classic search`);
+          return gather(`fallback "${term}"`, [["classic IE", legacy(term, "ireland", 30)], ["classic UK", legacy(term, "united-kingdom", 20)]]);
+        });
     const seen = new Set<string>();
     const results = [];
-    for (const p of [...(ie.status === "fulfilled" ? ie.value : []), ...(uk.status === "fulfilled" ? uk.value : [])]) {
+    for (const p of hits) {
       const f = toFood(p);
       if (!f || seen.has(f.ref)) continue;
       seen.add(f.ref);
