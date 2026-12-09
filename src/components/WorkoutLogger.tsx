@@ -40,8 +40,6 @@ interface Draft {
   exercises: LExercise[];
   restEnd: number | null;
   restTotal: number;
-  /** The set whose rest is counting down (shown under it) */
-  restAt?: string | null;
   // Readiness scan applied to this workout
   checkin_id?: string | null;
   // Set when this workout is the active program's next step; finishing it advances the rotation
@@ -306,7 +304,6 @@ export default function WorkoutLogger({ workout, template, data, onClose, onSave
         ...d,
         restEnd: !isEdit && rest > 0 ? Date.now() + rest * 1000 : d.restEnd,
         restTotal: !isEdit && rest > 0 ? rest : d.restTotal,
-        restAt: !isEdit && rest > 0 ? s.key : d.restAt,
         exercises: d.exercises.map((e) => e.key !== ex.key ? e : { ...e, sets: e.sets.map((x) => x.key !== s.key ? x : { ...x, weight, reps, rpe, done: true, skipped: false }) }),
       }));
     } else {
@@ -803,7 +800,6 @@ export default function WorkoutLogger({ workout, template, data, onClose, onSave
               if (s.set_type !== "warmup") workingN++;
               const ph = placeholderFor(ex, si, sug);
               const label = SET_TYPE_SHORT[s.set_type] || String(workingN);
-              const showRest = !isEdit && draft.restAt === s.key && restLeft != null && restLeft > 0;
               return (
                 <div key={s.key}>
                   <div className={`lc-grid lc-row${s.done ? " done" : ""}${s.skipped ? " skipped" : ""}`}>
@@ -827,13 +823,6 @@ export default function WorkoutLogger({ workout, template, data, onClose, onSave
                       </>
                     )}
                   </div>
-                  {showRest && (
-                    <div className="lc-rest" role="timer">
-                      <span>Rest <b>{fmtRest(restLeft!)}</b></span>
-                      <i style={{ ["--p" as string]: `${Math.max(0, Math.min(100, 100 - (restLeft! / Math.max(1, draft.restTotal)) * 100))}%` }} aria-hidden="true" />
-                      <button type="button" onClick={() => setDraft((d) => ({ ...d, restEnd: (d.restEnd ?? Date.now()) + 30000, restTotal: d.restTotal + 30 }))}>+30 s</button>
-                    </div>
-                  )}
                 </div>
               );
             })}

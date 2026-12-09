@@ -1885,11 +1885,6 @@ select.input { appearance: auto; }
 .lc-row.done .lc-cell { background: color-mix(in srgb, var(--in) 16%, var(--ground)); }
 .lc-row.skipped .lc-no { opacity: 0.5; }
 .lc-skipped { grid-column: 2 / -1; height: 42px; border: 1px dashed var(--line); border-radius: 8px; background: none; color: var(--muted); font-size: 0.84rem; }
-.lc-rest { display: flex; align-items: center; gap: 8px; font-size: 0.78rem; color: var(--in); padding: 0 0 6px 54px; }
-.lc-rest b { font-variant-numeric: tabular-nums; }
-.lc-rest i { flex: 1; height: 4px; border-radius: 2px; background: color-mix(in srgb, var(--in) 20%, transparent); position: relative; overflow: hidden; }
-.lc-rest i::after { content: ""; position: absolute; inset: 0; width: var(--p, 0%); background: var(--in); border-radius: 2px; transition: width 1s linear; }
-.lc-rest button { background: none; border: 0; color: var(--in); font-size: 0.78rem; font-weight: 600; padding: 4px 0; }
 .lc-foot { display: flex; align-items: center; gap: 16px; margin-top: 4px; padding-top: 4px; font-size: 0.84rem; }
 .lc-foot button { background: none; border: 0; color: var(--muted); font-weight: 600; padding: 8px 0; }
 .lc-stat { margin-left: auto; color: var(--muted); font-size: 0.78rem; }
