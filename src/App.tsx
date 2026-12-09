@@ -43,6 +43,7 @@ import SessionEditor, { hasDraft as hasCardioDraft } from "./components/SessionE
 import TabBar, { type Tab } from "./components/TabBar";
 import Train from "./components/Train";
 import WorkoutLogger, { hasWorkoutDraft, readWorkoutDraft } from "./components/WorkoutLogger";
+import LiveBar from "./components/LiveBar";
 import ShortcutSheet, { ShortcutIcons } from "./components/ShortcutSheet";
 import WeighInSheet from "./components/WeighInSheet";
 import MeditationSheet from "./components/MeditationSheet";
@@ -515,6 +516,10 @@ export default function App() {
 
   const FOOD_VIEWS = new Set<View["k"]>(["food-add", "food-edit", "recipe", "targets", "weight", "nutrition"]);
   const activeTab: Tab = view.k === "tabs" ? (tab === "exercises" && !desktop ? "train" : tab) : FOOD_VIEWS.has(view.k) ? "food" : view.k === "exercise" && !desktop ? "train" : view.k === "cardio" || view.k === "workout" || view.k === "template" || view.k === "program" || view.k === "plan" || (view.k === "readiness" && view.next !== "home") ? "train" : view.k === "exercise" ? "exercises" : tab;
+  const liveBar = (desk: boolean) => (
+    <LiveBar desktop={desk} inWorkout={view.k === "workout"} inCardio={view.k === "cardio"}
+      onWorkout={() => go({ k: "workout", workout: null, template: null })} onCardio={() => go({ k: "cardio", session: null })} />
+  );
 
   const banner = loadError && (
     <div className="banner">
@@ -573,6 +578,7 @@ export default function App() {
                 onLogCardio={() => go({ k: "cardio", session: null })}
                 onLogFood={() => { setFoodDay(todayYmd()); stack.current = []; setView({ k: "food-add" }); }} />
               <main className={`app desk${narrow ? " narrow" : ""}`}>
+                {liveBar(true)}
                 {banner}
                 {body}
               </main>
@@ -622,6 +628,7 @@ export default function App() {
         {banner}
         {body}
       </main>
+      {liveBar(false)}
       <TabBar tab={activeTab} plusOpen={sheet} onTab={(t) => (t === "train" ? setSheet((o) => !o) : home(t))} />
       <ShortcutSheet open={sheet} onClose={() => setSheet(false)} quick={quick} links={links} />
       <WeighInSheet open={weighIn} onClose={() => setWeighIn(false)} nutri={data.nutrition} setNutri={setNutri}
