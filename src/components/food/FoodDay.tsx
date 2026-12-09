@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent as RPointerEvent, type R
 import type { Food, LogEntry, NewEntry, NutritionData } from "../../lib/nutrition";
 import { UNIT_LABEL, addDays, addEntries, convertAmount, copyOf, deleteEntries, deleteEntry, fromYmd, hourOf, hourTime, ingredientsFrom, isTime, macrosFor, moveEntries, nowHour, perServing, scaleMacros, sumMacros, targetFor, todayYmd, updateEntry } from "../../lib/nutrition";
 import { HourPicker, MacroInputs, MacroLine, MacroSub, fmtG, fmtKcal, formKcal, macroForm, num, type MacroForm } from "./bits";
-import { DayCalendar, MacroBar, MacroHero } from "./DayHeader";
+import { DayCalendar, DaySummary } from "./DayHeader";
 import { DateField } from "./Pickers";
 import { UnitPicker, amountLabel } from "./AmountPanel";
 import { useDesktop } from "../../lib/desktop";
@@ -324,21 +324,6 @@ export default function FoodDay({ nutri, day, setDay, setNutri, onAdd, onTargets
 
   // The day as meal cards, every empty hour as its own row with its time on the right, and a line at the current hour
   const nowH = new Date().getHours();
-  const mealCard = (h: number) => {
-    const t = hourTime(h);
-    const list = byHour.get(h) ?? [];
-    const allOn = list.every((e) => sel.has(e.id));
-    return (
-      <section key={t} className={`meal-card${isToday && h === nowH ? " now-hour" : ""}`} ref={isToday && h === nowH ? (el) => { nowRow.current = el; } : undefined}>
-        <div className="meal-head">
-          <button className={`time-pill num${allOn ? " on" : ""}`} onClick={() => toggle(list.map((e) => e.id))} aria-label={`Select everything at ${t}`}>{t}</button>
-          <span className="meal-tot"><MacroSub m={sumMacros(list)} /></span>
-        </div>
-        <div className="meal-items">{list.map(renderEntry)}</div>
-        <button className="link small meal-add" onClick={() => onAdd(t)}>+ Add at {t}</button>
-      </section>
-    );
-  };
   // Laptop: the day as a table, every hour a row; hours with food show their subtotal and the foods under it
   const deskTable = () => {
     const body: JSX.Element[] = [];
@@ -394,23 +379,9 @@ export default function FoodDay({ nutri, day, setDay, setNutri, onAdd, onTargets
     );
   };
 
+  // Every hour from first to last is its own row: its subtotal and foods, or just the time to tap and log at
   const rows: JSX.Element[] = [];
-  if (sel.size > 0) {
-    for (let h = first; h <= last; h++) rows.push(hourRow(h));
-  } else {
-    for (let h = first; h <= last; h++) {
-      const has = (byHour.get(h) ?? []).length > 0;
-      if (isToday && h === nowH && !has) {
-        rows.push(
-          <button key="now" className="now-line" ref={(el) => { nowRow.current = el; }} onClick={() => onAdd(hourTime(h))} aria-label={`Now, ${hourTime(h)}. Log food now`}>
-            <span className="num">{hourTime(h)} · now</span><i aria-hidden="true" /><span className="small">+ Log</span>
-          </button>,
-        );
-        continue;
-      }
-      rows.push(has ? mealCard(h) : hourRow(h));
-    }
-  }
+  for (let h = first; h <= last; h++) rows.push(hourRow(h));
 
   // Swipe left or right on the empty parts of the log to go forward or back a day (foods have their own swipe)
   const swipe = useRef<{ x: number; y: number } | null>(null);
@@ -441,24 +412,12 @@ export default function FoodDay({ nutri, day, setDay, setNutri, onAdd, onTargets
         </div>
       </div>
   );
-  // The hero scrolls away with the log; then a slim macro bar stays pinned under the title
-  const [heroGone, setHeroGone] = useState(false);
-  const heroObs = useRef<IntersectionObserver | null>(null);
-  const heroRef = (el: HTMLElement | null) => {
-    heroObs.current?.disconnect();
-    if (!el || typeof IntersectionObserver === "undefined") return;
-    heroObs.current = new IntersectionObserver(([en]) => setHeroGone(!en.isIntersecting), { rootMargin: "-120px 0px 0px 0px" });
-    heroObs.current.observe(el);
-  };
-  useEffect(() => () => heroObs.current?.disconnect(), []);
-  const summary = <MacroHero total={total} target={target} dayLabel={dayTitle(day)} onTargets={onTargets} onTrends={onTrends} heroRef={desktop ? undefined : heroRef} />;
-  const [help, setHelp] = useState(false);
+  const summary = <DaySummary total={total} target={target} onTargets={onTargets} onTrends={onTrends} />;
 
   return (
     <>
       {/* Phones: the title, day and macros stay pinned at the top while the log scrolls */}
-      {desktop ? head : <div className="food-sticky">{head}{heroGone && <MacroBar total={total} target={target} onTop={() => window.scrollTo({ top: 0, behavior: "smooth" })} />}</div>}
-      {!desktop && summary}
+      {desktop ? head : <div className="food-sticky">{head}{summary}</div>}
 
       <div className={`cols${desktop && addPanel ? " food-cols" : ""}`}>
         {desktop && (
@@ -485,13 +444,8 @@ export default function FoodDay({ nutri, day, setDay, setNutri, onAdd, onTargets
               Copy everything from {isToday ? "yesterday" : "the day before"} ({fmtKcal(sumMacros(yesterday).kcal)} kcal)
             </button>
           )}
-          {entries.length > 0 && sel.size === 0 && !(desktop && addPanel) && (
-            <div className="food-help">
-              <button className="note-why" aria-expanded={help} onClick={() => setHelp((h) => !h)}>{help ? "Hide tips" : "?"}</button>
-              {help && <p className="muted small">Tap foods to select them: copy, move, remove or make a recipe. The pencil edits one; swipe left to delete. Tap an hour to log food at that time.</p>}
-            </div>
-          )}
-          {desktop && addPanel ? <div className="panel list-panel ft-wrap">{deskTable()}</div> : <div className={`timeline${sel.size > 0 ? "" : " cards"}`}>{rows}</div>}
+          {entries.length > 0 && !(desktop && addPanel) && <p className="muted small hint" style={{ visibility: sel.size ? "hidden" : undefined }} aria-hidden={sel.size > 0}>Tap foods to select them: copy, move, remove or make a recipe. The pencil edits one; swipe left to delete. Tap an empty hour to log food at that time.</p>}
+          {desktop && addPanel ? <div className="panel list-panel ft-wrap">{deskTable()}</div> : <div className="timeline">{rows}</div>}
         </div>
       </div>
 
