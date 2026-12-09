@@ -223,9 +223,9 @@ export function WindowNav({ w }: { w: TimeWindow }) {
 }
 
 export function WindowControls({ w, agg }: { w: TimeWindow; agg: Agg }) {
-  if (w.desk) return null; // the shared range is in charge, and days/weeks/months follow from its length
+  // Following the shared range: no range buttons, but you can still pick days, weeks or months
   return (
-    <div className="ntr-controls">
+    <div className={`ntr-controls${w.desk ? " agg-only" : ""}`}>
       {!w.desk && (
         <div className="seg ntr-ranges" role="group" aria-label="Range">
           {RANGES.map(({ r, l }) => <button key={l} className={w.range === r && !w.zoomed ? "on" : ""} aria-pressed={w.range === r && !w.zoomed} onClick={() => w.pickRange(r)}>{l}</button>)}

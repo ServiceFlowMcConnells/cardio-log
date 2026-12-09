@@ -830,6 +830,8 @@ select.input { appearance: auto; }
 .mk.o { background: var(--under); }
 .ntr-target { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 4 3; opacity: 0.8; }
 .ntr-controls { display: flex; gap: 8px; margin-top: 10px; align-items: center; }
+.ntr-controls.agg-only { justify-content: flex-end; margin-top: 6px; }
+.ntr-controls.agg-only .ntr-agg { min-height: 36px; padding: 4px 8px; }
 .ntr-ranges { flex: 1; }
 .ntr-ranges button { font-size: 0.82rem; min-height: 36px; }
 .ntr-agg { width: auto; min-height: 44px; padding: 6px 8px; font-size: 0.9rem; flex: none; }

@@ -167,17 +167,17 @@ export default function NutritionTrends({ nutri, onOpenDay }: { nutri: Nutrition
           onHoldEnd={(i) => { setHover(null); setSel(i); }}
         />
 
-        <div className="ntr-controls">
+        <div className={`ntr-controls${deskWin ? " agg-only" : ""}`}>
           {!deskWin && (
             <div className="seg ntr-ranges" role="group" aria-label="Range">
               {RANGES.map(({ r, label: l }) => <button key={l} className={range === r && !zoomed ? "on" : ""} aria-pressed={range === r && !zoomed} onClick={() => { setRange(r); setEnd(today); setCustom(null); setSel(null); setAggPick(null); }}>{l}</button>)}
             </div>
           )}
-          {!deskWin && <select className="input ntr-agg" value={agg} onChange={(e) => { setAggPick(e.target.value as Agg); setSel(null); }} aria-label="Group by">
+          <select className="input ntr-agg" value={agg} onChange={(e) => { setAggPick(e.target.value as Agg); setSel(null); }} aria-label="Group by">
             <option value="D">Days</option>
             <option value="W">Weeks</option>
             <option value="M">Months</option>
-          </select>}
+          </select>
         </div>
         <div className="ntr-legend" role="group" aria-label="Show">
           {SERIES.map(({ s, label: l }) => (
