@@ -100,7 +100,7 @@ export function MeditationChart() {
 }
 
 /** Recovery page: steps and Health Connect sleep. */
-export function ActivitySections({ activity, target }: { activity: DayActivity[]; target: number }) {
+export function ActivitySections({ activity, target, part = "all" }: { activity: DayActivity[]; target: number; part?: "all" | "steps" | "sleep" }) {
   const today = todayYmd();
   const recent = (n: number) => activity.filter((d) => d.day > addDays(today, -n));
   const steps30 = avg(recent(31).filter((d) => d.day < today && d.steps != null).map((d) => d.steps!));
@@ -110,7 +110,7 @@ export function ActivitySections({ activity, target }: { activity: DayActivity[]
   if (!activity.some((d) => d.steps != null || d.sleep_minutes != null)) return null;
   return (
     <>
-      {activity.some((d) => d.steps != null) && (
+      {part !== "sleep" && activity.some((d) => d.steps != null) && (
         <DayChartCard
           title="Steps" kind="bar" target={target}
           sub={({ avg: a, label }) => (a != null ? `${label} ${fmt(a)}` : undefined)}
@@ -121,7 +121,7 @@ export function ActivitySections({ activity, target }: { activity: DayActivity[]
           note={`${steps30 != null ? `30-day average ${fmt(steps30)}. ` : ""}${hit.length > 0 ? `Target hit on ${hit.filter((d) => d.steps! >= target).length} of the last ${hit.length} days. ` : ""}From Health Connect.`}
         />
       )}
-      {sleeps.length > 0 && (
+      {part !== "steps" && sleeps.length > 0 && (
         <section className="section panel">
           <div className="page-head" style={{ marginBottom: 4 }}>
             <h2>Sleep stages</h2>

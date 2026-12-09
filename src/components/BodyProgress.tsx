@@ -40,6 +40,8 @@ export default function BodyProgress({ data, onScan, onOpenEvening }: { data: Ap
   const shown = allScans ? checkins.slice(0, 60) : checkins.slice(0, 3);
   return (
     <>
+      <ActivitySections activity={data.activity} target={data.settings.step_target} part="steps" />
+
       <DayChartCard
         id="chart-readiness"
         title="Readiness" kind="line" color="var(--lift)" band={[70, 100]} floor={40} clamp={[0, 100]}
@@ -64,7 +66,7 @@ export default function BodyProgress({ data, onScan, onOpenEvening }: { data: Ap
 
       <EveningHabits data={data} onOpenDay={(d) => onOpenEvening?.(d)} />
 
-      <ActivitySections activity={data.activity} target={data.settings.step_target} />
+      <ActivitySections activity={data.activity} target={data.settings.step_target} part="sleep" />
       <HydrationChart target={data.settings.water_target_ml} />
       <MeditationChart />
 
