@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { DeskRangeContext, PHONE_PRESETS, PHONE_RANGE_KEY, loadDeskRange, rangeLabel, saveDeskRange, type DeskRange } from "../lib/deskRange";
 import { PhotosCard } from "./photos/ProgressPhotos";
 import type { AppData } from "../App";
 import type { Block, Machine, Session, Settings } from "../lib/types";
@@ -239,9 +238,6 @@ export default function Progress({ data, onLog, onOpenExercise, onOpenCheckin, o
     try { return (localStorage.getItem(MODE_KEY) as Mode) || "strength"; } catch { return "strength"; }
   });
   const mode = modeProp ?? ownMode;
-  // Phone: one range for the whole tab, under the tabs (the laptop's is in the top bar)
-  const [phoneRange, setPhoneRangeState] = useState<DeskRange>(() => loadDeskRange(PHONE_RANGE_KEY, "3m"));
-  const setPhoneRange = (r: DeskRange) => { setPhoneRangeState(r); saveDeskRange(r, PHONE_RANGE_KEY); };
   const pick = (m: Mode) => {
     setMode(m);
     try { localStorage.setItem(MODE_KEY, m); } catch { /* ignore */ }
@@ -269,16 +265,8 @@ export default function Progress({ data, onLog, onOpenExercise, onOpenCheckin, o
         <button className={mode === "weight" ? "on" : ""} aria-pressed={mode === "weight"} onClick={() => pick("weight")}>Weight</button>
         <button className={mode === "body" ? "on" : ""} aria-pressed={mode === "body"} onClick={() => pick("body")}>Recovery</button>
       </div>}
-      {desktop ? <div className="home prog-body">{content}</div> : (
-        <DeskRangeContext.Provider value={{ range: phoneRange, setRange: setPhoneRange }}>
-          <div className="prog-range">
-            <div className="seg-range" role="group" aria-label={`Range: ${rangeLabel(phoneRange)}`}>
-              {PHONE_PRESETS.map((p) => <button key={p.id} className={phoneRange.preset === p.id ? "on" : ""} aria-pressed={phoneRange.preset === p.id} onClick={() => setPhoneRange({ preset: p.id })}>{p.label}</button>)}
-            </div>
-          </div>
-          <div className="home prog-body">{content}</div>
-        </DeskRangeContext.Provider>
-      )}
+      {/* Phone: each chart has its own range, arrows and days/weeks/months. Laptop: the top bar's range */}
+      <div className="home prog-body">{content}</div>
     </div>
   );
 }
