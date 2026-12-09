@@ -1879,6 +1879,7 @@ select.input { appearance: auto; }
 .lc-cell { width: 100%; min-width: 0; height: 42px; border: 0; border-radius: 8px; background: var(--ground); color: var(--ink); text-align: center; font: inherit; font-size: 1.05rem; font-weight: 600; font-variant-numeric: tabular-nums; padding: 0 4px; }
 .lc-cell::placeholder { color: var(--ink); opacity: 0.88; }
 .lc-cell:focus { outline: 2px solid var(--lift); outline-offset: -2px; }
+.lc-cell:focus::placeholder { opacity: 0.28; }
 .lc-log { width: 36px; height: 36px; border-radius: 9px; border: 2px solid color-mix(in srgb, var(--muted) 70%, transparent); background: none; display: grid; place-items: center; justify-self: center; color: transparent; padding: 0; }
 .lc-log.next { border-color: var(--in); }
 .lc-log.on { background: var(--in); border-color: var(--in); color: var(--panel); }
