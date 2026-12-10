@@ -4,6 +4,7 @@ import Chevrons from "./Chevrons";
 import type { DayActivity } from "../lib/health";
 import { hm } from "../lib/health";
 import type { Checkin, Phase } from "../lib/readiness";
+import { allPhases, currentPhase } from "../lib/phases";
 import {
   BAND_LABEL, ENERGY_LABELS, PHASE_LABEL, PHASE_RATE, SLEEP_LABELS, SORENESS_LABELS, adjustmentFor, bandFor, latestPhase, scoreReadiness, weeklyLossPct,
 } from "../lib/readiness";
@@ -73,7 +74,9 @@ export default function ReadinessScan({ existing, checkins, saveLabel, onSaved, 
   // Nutrition phase and calories carry forward from your last scan
   const prevPhase = latestPhase(checkins.filter((c) => c.id !== existing?.id));
   const prevCalories = checkins.find((c) => c.id !== existing?.id && c.calories != null)?.calories ?? null;
-  const [phase, setPhase] = useState<Phase | null>(existing ? existing.calorie_status : prevPhase);
+  // Once phases are set up, the phase comes from the Phase page and the scan doesn't ask
+  const fromPhases = allPhases().length > 0;
+  const [phase, setPhase] = useState<Phase | null>(existing && !fromPhases ? existing.calorie_status : fromPhases ? currentPhase()?.kind ?? null : prevPhase);
   const [calories, setCalories] = useState(existing?.calories != null ? String(existing.calories) : dayTarget != null ? String(Math.round(dayTarget)) : prevCalories != null ? String(prevCalories) : "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -292,11 +295,11 @@ export default function ReadinessScan({ existing, checkins, saveLabel, onSaved, 
               <div>
                 <span className="kicker">Calories</span>
                 <b>{phase ? PHASE_LABEL[phase] : "Phase not set"}{kcal != null && !Number.isNaN(kcal) ? ` · ${kcal.toLocaleString("en-IE")} kcal` : ""}</b>
-                <span className="small muted">{dayTarget != null && kcal === Math.round(dayTarget) ? "From your food target for today" : phase && prevPhase === phase ? "Same as your last scan" : "Used to decide how hard to push progression"}</span>
+                <span className="small muted">{fromPhases ? "From your phase and today's food target" : dayTarget != null && kcal === Math.round(dayTarget) ? "From your food target for today" : phase && prevPhase === phase ? "Same as your last scan" : "Used to decide how hard to push progression"}</span>
               </div>
-              <button className="link small" onClick={() => setEditCal((e) => !e)}>{editCal ? "Done" : "Change"}</button>
+              {!fromPhases && <button className="link small" onClick={() => setEditCal((e) => !e)}>{editCal ? "Done" : "Change"}</button>}
             </div>
-            {editCal && (
+            {editCal && !fromPhases && (
               <div className="panel" style={{ marginTop: -4 }}>
                 <div className="seg" role="radiogroup" aria-label="Calories">
                   {(["deficit", "maintenance", "surplus"] as Phase[]).map((ph) => <button key={ph} role="radio" aria-checked={phase === ph} className={phase === ph ? "on" : ""} onClick={() => setPhase(ph)}>{PHASE_LABEL[ph]}</button>)}

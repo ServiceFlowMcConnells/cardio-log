@@ -55,7 +55,12 @@ export const PHASE_RATE: Record<Phase, { lo: number; hi: number; text: string }>
   surplus: { lo: 0.25, hi: 0.5, text: "gain 0.25–0.5% a week" },
 };
 
+/** The phase set on the Phase page wins (src/lib/phases.ts registers it); otherwise the one from your last scan. */
+let phaseSource: (() => Phase | null | undefined) | null = null;
+export function setPhaseSource(f: () => Phase | null | undefined) { phaseSource = f; }
 export function latestPhase(checkins: Checkin[]): Phase | null {
+  const p = phaseSource?.();
+  if (p !== undefined) return p;
   return checkins.find((c) => c.calorie_status != null)?.calorie_status ?? null;
 }
 

@@ -9,6 +9,7 @@ import { useDesktop } from "../../lib/desktop";
 import type { Pinch } from "../../lib/chartGestures";
 import { daysApart, pinchWindow, useChartGestures } from "../../lib/chartGestures";
 import { num } from "./bits";
+import { bandShort, bandText, currentPhase, endOf, phaseWeek, projectGoal, rateBand, trendAt as phaseTrendAt, usePhases, type NutritionPhase } from "../../lib/phases";
 import { DateField } from "./Pickers";
 
 const short = (d: string) => fromYmd(d).toLocaleDateString("en-IE", { day: "numeric", month: "short" });
@@ -53,7 +54,13 @@ function niceStep(span: number) {
 export type { Pinch } from "../../lib/chartGestures";
 
 /** Scale weight as a light line, trend weight as the strong line (like MacroFactor, and the sleep chart). */
-export function WeightChart({ points, compact, agg = "D", show = { scale: true, trend: true }, unit = KG, onPinch }: { points: TrendPoint[]; compact?: boolean; agg?: Agg; show?: { scale: boolean; trend: boolean }; unit?: ChartUnit; onPinch?: (p: Pinch) => void }) {
+export function WeightChart({ points, compact, agg = "D", show = { scale: true, trend: true }, unit = KG, onPinch, goal, bands }: {
+  points: TrendPoint[]; compact?: boolean; agg?: Agg; show?: { scale: boolean; trend: boolean }; unit?: ChartUnit; onPinch?: (p: Pinch) => void;
+  /** Goal weight drawn as a dashed line (the axis stretches to include it) */
+  goal?: number | null;
+  /** Phases shaded behind the lines, labelled D, M or S */
+  bands?: { from: string; to: string | null; kind: "deficit" | "maintenance" | "surplus" }[];
+}) {
   const wide = useDesktop();
   const [hover, setHover] = useState<number | null>(null);
   // Drag along the timeline, hold to read a day, pinch to zoom (the weight axis rescales to what's visible)
@@ -69,6 +76,7 @@ export function WeightChart({ points, compact, agg = "D", show = { scale: true, 
   if (pts.length < 2) return null;
   const W = wide && !compact ? 760 : 340, H = compact ? 130 : wide ? 260 : 200, padL = 6, padR = 34, padB = 22, padT = 12;
   const vals = pts.flatMap((p) => [...(show.scale && p.scale != null ? [p.scale] : []), ...(show.trend ? [p.trend] : [])]);
+  if (goal != null) vals.push(goal);
   const lo = Math.min(...vals), hi = Math.max(...vals);
   const step = niceStep(Math.max(hi - lo, 1));
   const v0 = Math.floor(lo / step) * step - (lo % step === 0 ? step : 0), v1 = Math.ceil(hi / step) * step;
@@ -124,6 +132,25 @@ export function WeightChart({ points, compact, agg = "D", show = { scale: true, 
             <text x={W - padR + 5} y={y(v) + 4}>{Number.isInteger(v) ? v : v.toFixed(1)}</text>
           </g>
         ))}
+        {bands?.map((b, k) => {
+          const i0 = pts.findIndex((p) => p.day >= b.from);
+          if (i0 < 0 || (b.to && b.to < pts[0].day)) return null;
+          let i1 = n;
+          if (b.to) { const j = pts.findIndex((p) => p.day > b.to!); i1 = j < 0 ? n : Math.max(i0, j - 1); }
+          const x0 = i0 === 0 ? padL : x(i0), x1 = x(i1);
+          return (
+            <g key={k} className={`w-band ${b.kind}`}>
+              <rect x={x0} y={padT} width={Math.max(1, x1 - x0)} height={H - padT - padB} />
+              {x1 - x0 > 14 && <text x={x0 + 4} y={padT + 12}>{b.kind[0].toUpperCase()}</text>}
+            </g>
+          );
+        })}
+        {goal != null && (
+          <g className="w-goal">
+            <line x1={padL} x2={W - padR} y1={y(goal)} y2={y(goal)} strokeDasharray="6 5" />
+            <text x={padL + 2} y={y(goal) - 6}>Goal {kg(goal)}</text>
+          </g>
+        )}
         {xt.map((i, k) => <text key={k} x={x(i)} y={H - 6} textAnchor={k === 0 ? "start" : k === xt.length - 1 ? "end" : "middle"}>{fmtX(pts[i].day)}</text>)}
         {show.scale && !unit.sparse && scalePts.length > 1 && <path d={scalePath} fill="none" className="w-scale" strokeWidth={1.6} strokeLinejoin="round" strokeLinecap="round" />}
         {show.trend && <path d={trendPath} fill="none" className="w-trend" strokeWidth={compact ? 2.2 : 2.6} strokeLinejoin="round" strokeLinecap="round" />}
@@ -141,11 +168,45 @@ export function WeightChart({ points, compact, agg = "D", show = { scale: true, 
 }
 
 function rateVerdict(ratePct: number, checkins: Checkin[]) {
-  const phase = latestPhase(checkins);
+  const cur = currentPhase();
+  const phase = cur?.kind ?? latestPhase(checkins);
   if (!phase) return null;
-  const b = PHASE_RATE[phase];
+  const b = cur ? { ...rateBand(cur), text: bandText(rateBand(cur)) } : PHASE_RATE[phase];
   const where = ratePct < b.lo ? (phase === "surplus" ? "slower than" : "faster than") : ratePct > b.hi ? (phase === "deficit" ? "slower than" : "faster than") : "on";
   return `${where === "on" ? "On" : where[0].toUpperCase() + where.slice(1)} target for ${PHASE_LABEL[phase].toLowerCase()} (${b.text}).`;
+}
+
+/** The current phase under the weigh-in: progress to the goal, rate against target, projected date. */
+function PhaseCard({ p, pts, onOpen }: { p: NutritionPhase; pts: TrendPoint[]; onOpen?: () => void }) {
+  const w = phaseWeek(p);
+  const band = rateBand(p);
+  const start = phaseTrendAt(pts, p.started_on), now = pts.length ? pts[pts.length - 1].trend : null;
+  const rate = weeklyRate(pts.filter((x) => x.day >= p.started_on));
+  const goal = p.goal_weight_kg;
+  const ok = rate ? rate.pct >= band.lo - 1e-9 && rate.pct <= band.hi + 1e-9 : null;
+  const word = rate == null ? null : ok ? "On target" : (p.kind === "surplus" ? rate.pct < band.lo : rate.pct > band.hi) ? "Slower than target" : "Faster than target";
+  const eta = goal != null && now != null && rate ? projectGoal(now, goal, rate.kg) : null;
+  const progress = goal != null && start != null && now != null && start !== goal ? Math.max(0, Math.min(1, (start - now) / (start - goal))) : null;
+  const after = eta && p.planned_end && eta > p.planned_end ? `, ${Math.round((fromYmd(eta).getTime() - fromYmd(p.planned_end).getTime()) / 604800000)} weeks after the planned end` : eta && p.planned_end ? ", before the planned end" : "";
+  return (
+    <section className="panel ph-card section">
+      <div className="ph-top">
+        <span className={`ph-chip ${p.kind}`}>{PHASE_LABEL[p.kind]} · week {w.week}{w.of ? ` of ${w.of}` : ""}</span>
+        {onOpen && <button className="link small" onClick={onOpen}>Phase ›</button>}
+      </div>
+      {goal != null && start != null && now != null && (
+        <div>
+          <div className="ph-goal"><span className="num">{kg(start)}</span><div className="ph-bar"><span style={{ width: `${(progress ?? 0) * 100}%` }} /></div><span className="num">{kg(goal)}</span></div>
+          <div className="small" style={{ marginTop: 6 }}><b>{kg(now)} kg → {kg(goal)} kg · {Math.abs(now - goal) < 0.05 ? "goal reached" : `${kg(Math.abs(now - goal))} kg to go`}</b></div>
+        </div>
+      )}
+      <div className="small muted">
+        {rate ? `${word}: ${signed(rate.pct, 2)}% a week (aim ${bandShort(band)}).` : "The rate shows after 8 days in the phase."}
+        {goal != null && rate ? (eta ? ` At this rate about ${short(eta)}${after}.` : " Not heading toward the goal at the moment.") : ""}
+        {goal == null && start != null && now != null ? ` ${signed(now - start)} kg since ${short(p.started_on)}.` : ""}
+      </div>
+    </section>
+  );
 }
 
 const todayYmdOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -241,12 +302,17 @@ export function WindowControls({ w, agg }: { w: TimeWindow; agg: Agg }) {
 }
 
 /** Weight page: weigh in, scale vs trend with ranges and granularity, insights, weigh-ins, body fat. */
-export default function WeightView({ nutri, checkins, setNutri, onClose, embedded }: { nutri: NutritionData; checkins: Checkin[]; setNutri: (f: (n: NutritionData) => NutritionData) => void; onClose?: () => void; embedded?: boolean }) {
+export default function WeightView({ nutri, checkins, setNutri, onClose, embedded, onPhase }: { nutri: NutritionData; checkins: Checkin[]; setNutri: (f: (n: NutritionData) => NutritionData) => void; onClose?: () => void; embedded?: boolean; onPhase?: () => void }) {
   const today = todayYmd();
   const [day, setDay] = useState(today);
   const existing = nutri.weights.find((w) => w.measured_on === day);
   const [val, setVal] = useState(existing ? String(existing.weight_kg) : "");
   const [show, setShow] = useState({ scale: true, trend: true });
+  const [showGoal, setShowGoal] = useState(true);
+  const phases = usePhases();
+  const phase = currentPhase();
+  const goal = phase?.goal_weight_kg ?? null;
+  const bands = phases.map((p) => ({ from: p.started_on, to: endOf(p, phases), kind: p.kind }));
   const [all, setAll] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -303,6 +369,8 @@ export default function WeightView({ nutri, checkins, setNutri, onClose, embedde
         {error && <p className="error">{error}</p>}
       </section>
 
+      {phase && <PhaseCard p={phase} pts={pts} onOpen={onPhase} />}
+
       {pts.length > 1 ? (
         <section className="panel section wpanel">
           <div className="w-head">
@@ -310,11 +378,12 @@ export default function WeightView({ nutri, checkins, setNutri, onClose, embedde
             <div><span className="small muted">Difference</span><span className="w-big num">{diff != null ? signed(diff) : "–"}<small> kg</small></span></div>
           </div>
           <WindowNav w={win} />
-          <WeightChart points={shown} agg={agg} show={show} onPinch={win.onPinch} />
+          <WeightChart points={shown} agg={agg} show={show} onPinch={win.onPinch} goal={showGoal ? goal : null} bands={bands} />
           <WindowControls w={win} agg={agg} />
           <div className="ntr-legend" role="group" aria-label="Show">
             <button className={`ntr-leg${show.scale ? " on" : ""}`} aria-pressed={show.scale} onClick={() => setShow((s) => ({ ...s, scale: !s.scale || !s.trend ? true : false }))}><i className="leg-line scale" />Scale weight</button>
             <button className={`ntr-leg${show.trend ? " on" : ""}`} aria-pressed={show.trend} onClick={() => setShow((s) => ({ ...s, trend: !s.trend || !s.scale ? true : false }))}><i className="leg-line trend" />Trend weight</button>
+            {goal != null && <button className={`ntr-leg${showGoal ? " on" : ""}`} aria-pressed={showGoal} onClick={() => setShowGoal((g) => !g)}><i className="leg-line goal" />Goal</button>}
           </div>
         </section>
       ) : (

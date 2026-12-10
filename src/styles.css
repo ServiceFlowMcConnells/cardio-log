@@ -2025,3 +2025,48 @@ body.kb-open .live-bar:not(.desk) { display: none; }
 .tile-cardio .steps-ring-fill { stroke: var(--tread); }
 .tile-cardio.hit .steps-ring-fill, .tile-steps.hit .steps-ring-fill, .tile-water.hit .steps-ring-fill { stroke: var(--in); }
 .tile-weight .spark { width: 52px; height: 28px; }
+
+/* Phases: deficit / maintenance / surplus with macros and an optional goal weight */
+.ph-card { display: grid; gap: 12px; }
+.ph-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.ph-type { font-family: var(--display); font-weight: 800; font-size: 1.6rem; letter-spacing: 0.01em; text-transform: uppercase; line-height: 1; margin-top: 8px; }
+.ph-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; font-weight: 700; font-size: 0.8rem; background: color-mix(in srgb, var(--phc) 15%, transparent); color: var(--phc); }
+.ph-chip, .ph-dot, .ph-link { --phc: var(--bike); }
+.ph-chip.maintenance, .ph-dot.maintenance, .ph-link.maintenance { --phc: var(--muted); }
+.ph-chip.surplus, .ph-dot.surplus, .ph-link.surplus { --phc: var(--in); }
+.ph-link { color: var(--phc); font-weight: 700; }
+.ph-dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; background: var(--phc); }
+.ph-macros { display: flex; gap: 6px 14px; flex-wrap: wrap; align-items: baseline; }
+.ph-macros b { font-family: var(--display); }
+.ph-goal { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; }
+.ph-goal .num { font-family: var(--display); font-weight: 700; font-size: 1.35rem; }
+.ph-goal-l { display: flex; justify-content: space-between; gap: 8px; margin-top: 4px; }
+.ph-goal-l b { color: var(--ink); text-align: center; }
+.ph-bar { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden; }
+.ph-bar > span { display: block; height: 100%; background: var(--bike); border-radius: 4px; }
+.ph-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; border-top: 1px solid var(--line); padding-top: 12px; }
+.ph-stats > div { display: grid; align-content: start; }
+.ph-stats b { font-family: var(--display); font-size: 1.15rem; }
+.ph-ok { color: var(--in); font-weight: 600; }
+.ph-off { color: var(--pr); font-weight: 600; }
+.ph-btns { display: flex; gap: 10px; }
+.ph-btns > * { flex: 1; }
+.ph-row-r { text-align: right; white-space: nowrap; }
+.ph-note { border-left: 3px solid var(--bike); padding: 2px 0 2px 10px; margin: 0; }
+.ph-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ph-two .pick-pill { width: 100%; justify-content: center; }
+.ph-past { width: 100%; background: none; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.ph-start { position: static; margin-top: 12px; }
+.ph-danger { display: grid; gap: 10px; justify-items: center; text-align: center; }
+.ph-danger .btn.block { width: 100%; }
+.w-band rect { fill: var(--bike); opacity: 0.07; }
+.w-band.maintenance rect { fill: var(--muted); }
+.w-band.surplus rect { fill: var(--in); }
+.chart .w-band text { font-weight: 700; fill: var(--bike); }
+.chart .w-band.maintenance text { fill: var(--muted); }
+.chart .w-band.surplus text { fill: var(--in); }
+.w-goal line { stroke: var(--bike); stroke-width: 1.6; }
+.chart .w-goal text { fill: var(--bike); font-weight: 700; }
+.leg-line.goal { background: none !important; border-top: 2px dashed var(--bike); height: 0 !important; }
+.ph-two > * { min-width: 0; }
+.ph-two .pick-pill { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding-left: 10px; padding-right: 10px; font-size: 0.92rem; }

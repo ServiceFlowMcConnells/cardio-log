@@ -1,3 +1,5 @@
+import { currentPhase, usePhases } from "../../lib/phases";
+import { PHASE_LABEL } from "../../lib/readiness";
 import { useMemo, useState } from "react";
 import type { Macros, NutritionData, Target } from "../../lib/nutrition";
 import { dayTotals, fromYmd, targetFor, todayYmd, ymd } from "../../lib/nutrition";
@@ -9,6 +11,8 @@ type Item = { key: string; cls: string; tag: JSX.Element | string; eaten: number
 /** One condensed row, like MacroFactor: calories, P, F, C with what's left and a bar in each one's colour. Tap to
  *  switch between left and eaten. */
 export function DaySummary({ total, target, onTargets, onTrends }: { total: Macros; target: Target | null; onTargets: () => void; onTrends: () => void }) {
+  usePhases();
+  const ph = currentPhase();
   const [mode, setMode] = useState<"left" | "eaten">("left");
   const items: Item[] = [
     { key: "kcal", cls: "k", tag: <FireIcon />, eaten: total.kcal, target: target?.kcal ?? null, unit: "kcal" },
@@ -38,7 +42,7 @@ export function DaySummary({ total, target, onTargets, onTrends }: { total: Macr
         })}
       </button>
       <div className="fs-links">
-        <button className="link small" onClick={onTargets}>{target ? `${target.day_only ? `${target.note || "One-off"} day` : "Targets"}: ${fmtKcal(target.kcal)} kcal` : "Set your targets from your coach"}</button>
+        <button className="link small" onClick={onTargets}>{target ? <>{target.day_only ? `${target.note || "One-off"} day` : ph ? <span className={`ph-link ${ph.kind}`}>{PHASE_LABEL[ph.kind]}</span> : "Targets"}{ph && !target.day_only ? " · " : ": "}{fmtKcal(target.kcal)} kcal</> : "Set your targets from your coach"}</button>
         <button className="link small" onClick={onTrends}>Trends and averages ›</button>
       </div>
     </section>

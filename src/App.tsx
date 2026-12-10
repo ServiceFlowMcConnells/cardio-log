@@ -60,6 +60,8 @@ import FoodAdd from "./components/food/FoodAdd";
 import FoodEditor from "./components/food/FoodEditor";
 import RecipeEditor from "./components/food/RecipeEditor";
 import TargetsEditor from "./components/food/TargetsEditor";
+import PhasePage from "./components/food/PhasePage";
+import { allPhases, loadPhases, usePhases } from "./lib/phases";
 import WeightView from "./components/food/Weight";
 import NutritionTrends from "./components/food/NutritionTrends";
 import DeskTrain from "./components/desk/DeskTrain";
@@ -80,6 +82,7 @@ export type View =
   | { k: "food-edit"; food: Food | null; name?: string; barcode?: string; fromAdd?: boolean }
   | { k: "recipe"; recipe: Recipe | null; items?: { food_id: string; grams: number }[] }
   | { k: "targets" }
+  | { k: "phase" }
   | { k: "nutrition" }
   | { k: "weight" }
   | { k: "photos"; add?: boolean };
@@ -223,6 +226,8 @@ export default function App() {
   setLegacyDeloadUntil(data.settings.deload_until);
   useEffect(() => { if (userId) void loadDeloads(true).catch(() => undefined); }, [userId]);
   useEffect(() => { if (userId) void loadComebacks().catch(() => undefined); }, [userId]);
+  useEffect(() => { if (userId) void loadPhases().catch(() => undefined); }, [userId]);
+  usePhases();
   // Android water widget: session, queued taps and today's total kept in step with the app
   const settingsRef = useRef(data.settings);
   settingsRef.current = data.settings;
@@ -398,12 +403,14 @@ export default function App() {
         <NutritionTrends nutri={data.nutrition} onOpenDay={(d) => { setFoodDay(d); home("food"); }} />
       </>
     );
+  } else if (view.k === "phase") {
+    body = <PhasePage nutri={data.nutrition} setNutri={setNutri} onClose={() => back()} onMacros={() => go({ k: "targets" })} />;
   } else if (view.k === "targets") {
-    body = <TargetsEditor nutri={data.nutrition} setNutri={setNutri} onClose={() => home("food")} />;
+    body = <TargetsEditor nutri={data.nutrition} setNutri={setNutri} onClose={() => back()} />;
   } else if (view.k === "photos") {
     body = <ProgressPhotos key={view.add ? "add" : "list"} weights={data.nutrition.weights} startAdd={view.add} onBack={() => back()} onToast={(t) => { setToast(t); window.setTimeout(() => setToast(null), 2500); }} />;
   } else if (view.k === "weight") {
-    body = <WeightView nutri={data.nutrition} checkins={checkins} setNutri={setNutri} onClose={() => back()} />;
+    body = <WeightView nutri={data.nutrition} checkins={checkins} setNutri={setNutri} onClose={() => back()} onPhase={() => go({ k: "phase" })} />;
   } else if (view.k === "settings") {
     body = (
       <SettingsView
@@ -487,7 +494,7 @@ export default function App() {
         setDay={setFoodDay}
         setNutri={setNutri}
         onAdd={(time, start) => go({ k: "food-add", time, start })}
-        onTargets={() => go({ k: "targets" })}
+        onTargets={() => go({ k: allPhases().length ? "phase" : "targets" })}
         onMakeRecipe={(items) => go({ k: "recipe", recipe: null, items })}
         onTrends={() => go({ k: "nutrition" })}
         addPanel={desktop ? (time, setTime) => (
@@ -524,7 +531,7 @@ export default function App() {
     body = <Progress data={data} mode={desktop ? progMode : undefined} onChanged={refresh} onOpenWorkout={(w) => go({ k: "summary", workoutId: w.id })} onLog={() => home("train")} onOpenExercise={(id) => go({ k: "exercise", id })} onOpenCheckin={(c) => go({ k: "readiness", checkin: c, next: "home" })} onOpenFoodDay={(d) => { setFoodDay(d); home("food"); }} setNutri={setNutri} onPhotos={(add) => go({ k: "photos", add })} />;
   }
 
-  const FOOD_VIEWS = new Set<View["k"]>(["food-add", "food-edit", "recipe", "targets", "weight", "nutrition"]);
+  const FOOD_VIEWS = new Set<View["k"]>(["food-add", "food-edit", "recipe", "targets", "phase", "weight", "nutrition"]);
   const activeTab: Tab = view.k === "tabs" ? (tab === "exercises" && !desktop ? "train" : tab) : FOOD_VIEWS.has(view.k) ? "food" : view.k === "exercise" && !desktop ? "train" : view.k === "cardio" || view.k === "workout" || view.k === "template" || view.k === "program" || view.k === "plan" || (view.k === "readiness" && view.next !== "home") ? "train" : view.k === "exercise" ? "exercises" : tab;
   const liveBar = (desk: boolean) => (
     <LiveBar desktop={desk} inWorkout={view.k === "workout"} inCardio={view.k === "cardio"}
@@ -546,7 +553,7 @@ export default function App() {
       else home(n);
     };
     // Editors and forms read best at a comfortable width; overview pages use the full width
-    const narrow = ["cardio", "template", "program", "settings", "readiness", "workout", "food-edit", "recipe", "targets"].includes(view.k);
+    const narrow = ["cardio", "template", "program", "settings", "readiness", "workout", "food-edit", "recipe", "targets", "phase"].includes(view.k);
     const SECTION: Record<DeskNav, string> = { week: "Dashboard", food: "Food", plan: "Plan my week", train: "Programs & templates", exercises: "Exercises", history: "History", progress: "Progress", settings: "Settings" };
     const sub: string | null = (() => {
       switch (view.k) {
@@ -560,6 +567,7 @@ export default function App() {
         case "food-edit": return view.food ? "Edit food" : "New food";
         case "recipe": return view.recipe ? "Edit recipe" : "New recipe";
         case "targets": return "Targets";
+        case "phase": return "Phase";
         case "nutrition": return "Nutrition trends";
         case "weight": return "Weight";
         case "photos": return "Progress photos";
@@ -627,6 +635,7 @@ export default function App() {
   ];
   const links = [
     { key: "adjust", label: "Adjust training", icon: ShortcutIcons.adjust, onClick: () => setAdjustOpen(true) },
+    { key: "phase", label: "Phase and goal", icon: ShortcutIcons.phase, onClick: () => { setTab("food"); go({ k: "phase" }); } },
     { key: "train", label: "Programs and templates", icon: ShortcutIcons.programs, onClick: () => home("train") },
     ...(plannerOn ? [{ key: "plan", label: "Plan my week", icon: ShortcutIcons.plan, onClick: () => go({ k: "plan" }) }] : []),
     { key: "trends", label: "Nutrition trends", icon: ShortcutIcons.trends, onClick: () => { setTab("food"); go({ k: "nutrition" }); } },
