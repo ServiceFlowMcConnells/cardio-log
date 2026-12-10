@@ -1997,3 +1997,31 @@ body.kb-open .live-bar:not(.desk) { display: none; }
 .adj-btn { min-height: 38px; padding: 6px 12px; }
 .adj-h { margin: 18px 0 4px; font-size: 1rem; }
 .adj-sheet .comeback-link { display: inline-block; margin-top: 4px; }
+
+/* Dashboard: readiness strip under the hero, weight tile with a 3-week trend line */
+.ready-bar { display: grid; grid-template-columns: auto auto 1fr auto; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 8px 16px; border: 0; border-left: 5px solid var(--band, var(--line)); border-radius: 16px; background: var(--panel); color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.ready-bar .tile-h { margin: 0; }
+.ready-bar-v { font-family: var(--display); font-size: 1.5rem; font-weight: 700; line-height: 1; color: var(--band, var(--ink)); }
+.ready-bar-s { color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ready-bar-go { font-size: 1.4rem; color: var(--muted); }
+.ready-bar.none { border-left-color: var(--lift); }
+.ready-bar.none .ready-bar-v { color: var(--lift); font-size: 1.2rem; }
+.tile-weight-row { justify-content: space-between; }
+.tile-weight .spark { flex: none; overflow: visible; }
+.tile-weight .spark path { stroke: var(--bike); }
+.tile-weight .spark circle { fill: var(--bike); }
+.tile-weight .tile-v { white-space: nowrap; }
+.tile-weight-row { gap: 6px; }
+.tile-weight .spark { width: 52px; height: 26px; }
+
+/* Dashboard tiles share one layout: label, value with its indicator on the right, one line underneath */
+.home-side .tiles .tile { grid-template-rows: auto 1fr auto; gap: 8px; min-height: 118px; }
+.home-side .tiles .tile-row { justify-content: space-between; gap: 8px; }
+.home-side .tiles .tile-v { white-space: nowrap; min-width: 0; }
+.home-side .tiles .tile-ring, .home-side .tiles .tile-ring svg { width: 40px; height: 40px; }
+.home-side .tiles .tile-ring > span { display: none; }
+.home-side .tiles .tile-foot { min-height: 28px; }
+.home-side .tiles .tile-s { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tile-cardio .steps-ring-fill { stroke: var(--tread); }
+.tile-cardio.hit .steps-ring-fill, .tile-steps.hit .steps-ring-fill, .tile-water.hit .steps-ring-fill { stroke: var(--in); }
+.tile-weight .spark { width: 52px; height: 28px; }

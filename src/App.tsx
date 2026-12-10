@@ -46,6 +46,7 @@ import WorkoutLogger, { hasWorkoutDraft, readWorkoutDraft } from "./components/W
 import LiveBar from "./components/LiveBar";
 import ShortcutSheet, { ShortcutIcons } from "./components/ShortcutSheet";
 import WeighInSheet from "./components/WeighInSheet";
+import AdjustSheet from "./components/home/AdjustSheet";
 import MeditationSheet from "./components/MeditationSheet";
 import ProgressPhotos from "./components/photos/ProgressPhotos";
 import WorkoutSummary from "./components/WorkoutSummary";
@@ -122,6 +123,7 @@ export default function App() {
   const [foodDay, setFoodDay] = useState(todayYmd);
   const [sheet, setSheet] = useState(false);
   const [weighIn, setWeighIn] = useState(false);
+  const [adjustOpen, setAdjustOpen] = useState(false);
   const [meditate, setMeditate] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   // Desktop: the shared date range in the top bar, and whether the sidebar is collapsed to icons
@@ -429,6 +431,7 @@ export default function App() {
         goSettings={() => go({ k: "settings" })}
         onScan={(c) => go({ k: "readiness", checkin: c, next: "home" })}
         onSteps={() => { setProgMode("body"); home("progress"); }}
+        onWeight={() => go({ k: "weight" })}
         onCardio={() => { setProgMode("cardio"); home("progress"); }}
         onFood={() => home("food")}
         onProgress={(m) => { setProgMode(m); home("progress"); }}
@@ -623,6 +626,7 @@ export default function App() {
     },
   ];
   const links = [
+    { key: "adjust", label: "Adjust training", icon: ShortcutIcons.adjust, onClick: () => setAdjustOpen(true) },
     { key: "train", label: "Programs and templates", icon: ShortcutIcons.programs, onClick: () => home("train") },
     ...(plannerOn ? [{ key: "plan", label: "Plan my week", icon: ShortcutIcons.plan, onClick: () => go({ k: "plan" }) }] : []),
     { key: "trends", label: "Nutrition trends", icon: ShortcutIcons.trends, onClick: () => { setTab("food"); go({ k: "nutrition" }); } },
@@ -638,6 +642,7 @@ export default function App() {
       {liveBar(false)}
       <TabBar tab={activeTab} plusOpen={sheet} onTab={(t) => (t === "train" ? setSheet((o) => !o) : home(t))} />
       <ShortcutSheet open={sheet} onClose={() => setSheet(false)} quick={quick} links={links} />
+      <AdjustSheet open={adjustOpen} onClose={() => setAdjustOpen(false)} workouts={data.workouts} plannerOn={plannerOn} />
       <WeighInSheet open={weighIn} onClose={() => setWeighIn(false)} nutri={data.nutrition} setNutri={setNutri}
         onSaved={(t) => { setToast(t); window.setTimeout(() => setToast(null), 2500); }} />
       <MeditationSheet open={meditate} onClose={() => setMeditate(false)}

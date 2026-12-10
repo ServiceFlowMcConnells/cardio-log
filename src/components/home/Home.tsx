@@ -16,7 +16,7 @@ import { WATER_AMOUNTS, addWater, deleteWater, litres, localDate, totalOn, useWa
 import type { WaterEntry } from "../../lib/hydration";
 import { writeWaterToHealth } from "../../lib/health";
 import { inAndroidApp } from "../../lib/nativeTimer";
-import { todayYmd, addDays as addYmd } from "../../lib/nutrition";
+import { todayYmd, addDays as addYmd, trendWeights, weeklyRate } from "../../lib/nutrition";
 import { useDesktop } from "../../lib/desktop";
 import Chevrons from "../Chevrons";
 import AdjustSheet from "./AdjustSheet";
@@ -34,6 +34,7 @@ interface Props {
   goSettings: () => void;
   onScan: (c: Checkin | null) => void;
   onSteps: () => void;
+  onWeight?: () => void;
   onCardio: () => void;
   onOpenWorkout: (w: Workout) => void;
   /** Laptop: the preview shows beside the hero rather than as its own screen. */
@@ -97,7 +98,7 @@ function FitName({ text, className = "hero-name" }: { text: string; className?: 
   return <span ref={ref} className={className}>{text}</span>;
 }
 
-export default function Home({ data, onPreview, onPlan, goSettings, onScan, onSteps, onCardio, onOpenWorkout, side, onFood, onProgress, onOpenSession, planner = false }: Props) {
+export default function Home({ data, onPreview, onPlan, goSettings, onScan, onSteps, onWeight, onCardio, onOpenWorkout, side, onFood, onProgress, onOpenSession, planner = false }: Props) {
   const [adjust, setAdjust] = useState(false);
   const desktop = useDesktop();
   const today = ymd(new Date());
@@ -249,14 +250,13 @@ export default function Home({ data, onPreview, onPlan, goSettings, onScan, onSt
                 <span className="small muted">Pick your training days and the coach fills them in.</span>
               </button>
             )}
-            {adjustBtn}
-            {sheet}
+            <ReadinessStrip checkins={data.checkins} onScan={onScan} />
             {desktop && side}
           </div>
   
           <div className="home-side">
             <div className="tiles">
-              <ReadinessTile checkins={data.checkins} onScan={onScan} />
+              <WeightTile data={data} onOpen={() => onWeight?.()} />
               <StepsTile data={data} onOpen={onSteps} />
               <WaterTile data={data} onOpen={onSteps} />
               <CardioTile data={data} onOpen={onCardio} />
@@ -281,7 +281,7 @@ function HeroCard({ data, hero, onOpen, tag }: { data: AppData; hero: HeroSessio
   return (
     <button className="hero-card" onClick={onOpen} aria-label={`${t.name}, ${hero.label}. Open the session`}>
       <Chevrons />
-      <span className="hero-kicker">{hero.label === "Today" || hero.label === "Next up" ? (hero.sub ?? "Strength session") : `${hero.label}${hero.sub ? ` · ${hero.sub}` : ""}`}</span>
+      <span className="hero-kicker">{hero.label}</span>
       {tag && <span className="hero-tag">{tag}</span>}
       <FitName text={t.name.toUpperCase()} />
       <span className="hero-facts">
@@ -309,6 +309,70 @@ function Ring({ pct, children }: { pct: number; children?: React.ReactNode }) {
       </svg>
       <span>{children}</span>
     </span>
+  );
+}
+
+function ReadinessStrip({ checkins, onScan }: { checkins: Checkin[]; onScan: (c: Checkin | null) => void }) {
+  const today = todaysCheckin(checkins);
+  if (!today) return (
+    <button className="ready-bar none" onClick={() => onScan(null)}>
+      <span className="tile-h">Readiness</span>
+      <span className="ready-bar-v">Scan</span>
+      <span className="small muted ready-bar-s">Tunes today's loads</span>
+      <span className="ready-bar-go" aria-hidden="true">›</span>
+    </button>
+  );
+  const a = adjustmentFor(today);
+  return (
+    <button className={`ready-bar band-${a.band}`} onClick={() => onScan(today)}>
+      <span className="tile-h">Readiness</span>
+      <span className="ready-bar-v num">{today.score}</span>
+      <span className="small ready-bar-s">{BAND_LABEL[a.band]}</span>
+      <span className="ready-bar-go" aria-hidden="true">›</span>
+    </button>
+  );
+}
+
+function WeightTile({ data, onOpen }: { data: AppData; onOpen: () => void }) {
+  const ws = data.nutrition.weights;
+  if (!ws.length) return (
+    <button className="tile tile-weight" onClick={onOpen}>
+      <span className="tile-h">Weight</span>
+      <span className="tile-v">–</span>
+      <span className="tile-s small">Weigh in from +</span>
+    </button>
+  );
+  const latest = [...ws].sort((a, b) => b.measured_on.localeCompare(a.measured_on))[0];
+  const pts = trendWeights(ws);
+  const recent = pts.slice(-21);
+  const rate = weeklyRate(pts);
+  const ago = Math.round((new Date(todayYmd()).getTime() - new Date(latest.measured_on).getTime()) / 86400000);
+  const when = ago <= 0 ? "today" : ago === 1 ? "yesterday" : `${ago} days ago`;
+  const dir = rate == null || Math.abs(rate.kg) < 0.05 ? "flat" : rate.kg < 0 ? "down" : "up";
+  return (
+    <button className={`tile tile-weight ${dir}`} onClick={onOpen} aria-label={`Weight ${latest.weight_kg} kg, weighed ${when}`}>
+      <span className="tile-h">Weight</span>
+      <span className="tile-row tile-weight-row">
+        <span className="tile-v num">{latest.weight_kg.toFixed(1)}<small> kg</small></span>
+        <Spark pts={recent.map((p) => p.trend)} />
+      </span>
+      <span className="tile-foot"><span className="tile-s small">{rate ? `${rate.kg > 0 ? "+" : rate.kg < 0 ? "−" : ""}${Math.abs(rate.kg).toFixed(2)} kg a week` : `Weighed ${when}`}</span></span>
+    </button>
+  );
+}
+
+function Spark({ pts }: { pts: number[] }) {
+  if (pts.length < 2) return null;
+  const W = 56, H = 28, lo = Math.min(...pts), hi = Math.max(...pts), span = Math.max(hi - lo, 0.4);
+  const mid = (lo + hi) / 2;
+  const xy = pts.map((v, i) => [(i / (pts.length - 1)) * (W - 4) + 2, H / 2 - ((v - mid) / span) * (H - 6)] as const);
+  const d = xy.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join(" ");
+  const [ex, ey] = xy[xy.length - 1];
+  return (
+    <svg className="spark" viewBox={`0 0 ${W} ${H}`} width={W} height={H} aria-hidden="true">
+      <path d={d} fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+      <circle cx={ex} cy={ey} r="2.6" />
+    </svg>
   );
 }
 
@@ -345,10 +409,10 @@ function StepsTile({ data, onOpen }: { data: AppData; onOpen: () => void }) {
     <button className={`tile tile-steps${steps >= target ? " hit" : ""}`} onClick={onOpen}>
       <span className="tile-h">Steps</span>
       <span className="tile-row">
-        <Ring pct={steps / target}>{Math.round(Math.min(1, steps / target) * 100)}%</Ring>
         <span className="tile-v num">{has ? f(steps) : "–"}</span>
+        <Ring pct={steps / target} />
       </span>
-      <span className="tile-s small">{has ? (avg != null ? `7-day avg ${f(avg)}` : `of ${f(target)}`) : "Connect Health in Settings"}</span>
+      <span className="tile-foot"><span className="tile-s small">{has ? (avg != null ? `Avg ${f(avg)} a day` : `of ${f(target)}`) : "Connect Health in Settings"}</span></span>
     </button>
   );
 }
@@ -381,8 +445,8 @@ function WaterTile({ data, onOpen }: { data: AppData; onOpen: () => void }) {
     <div className={`tile tile-water${total >= target ? " hit" : ""}`} role="button" tabIndex={0} onClick={onOpen} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) onOpen(); }} aria-label={`Water ${litres(total)} of ${litres(target)} litres. Open history`}>
       <span className="tile-h">Water</span>
       <span className="tile-row">
-        <Ring pct={total / target}>{Math.round(Math.min(1, total / target) * 100)}%</Ring>
         <span className="tile-v num">{litres(total)}<small> L</small></span>
+        <Ring pct={total / target} />
       </span>
       <span className="tile-foot">
         {undo ? <button className="link small" onClick={doUndo}>Undo {undo.ml} ml</button> : <span className="tile-s small">of {litres(target)} L</span>}
@@ -399,17 +463,15 @@ function CardioTile({ data, onOpen }: { data: AppData; onOpen: () => void }) {
   const weekDates = Array.from({ length: 7 }, (_, i) => ymd(addDays(start, i)));
   const ahead = plannedRemaining(data.plannedCardio, sessions, weekDates);
   const target = settings.weekly_target_min;
-  const scale = Math.max(target, w.minutes + ahead.total, 30);
   const done = w.minutes >= target;
   return (
     <button className={`tile tile-cardio${done ? " hit" : ""}`} onClick={onOpen}>
       <span className="tile-h">Cardio</span>
-      <span className="tile-v num">{Math.round(w.minutes)}<small> / {target} min</small></span>
-      <span className="tile-bar" aria-hidden="true">
-        <span className="tile-bar-done" style={{ width: `${(Math.min(w.minutes, scale) / scale) * 100}%` }} />
-        {ahead.total > 0 && <span className="tile-bar-plan" style={{ width: `${(ahead.total / scale) * 100}%` }} />}
+      <span className="tile-row">
+        <span className="tile-v num">{Math.round(w.minutes)}<small> min</small></span>
+        <Ring pct={w.minutes / target} />
       </span>
-      <span className="tile-s small">{todayMode()?.mode === "light" || todayMode()?.mode === "normal" && todayMode()?.reason === "sick" ? "Easy only today" : done ? "Target hit" : ahead.total > 0 ? `${Math.round(ahead.total)} min planned` : `${Math.round(target - w.minutes)} min to go`}</span>
+      <span className="tile-foot"><span className="tile-s small">{todayMode()?.mode === "light" || todayMode()?.mode === "normal" && todayMode()?.reason === "sick" ? "Easy only today" : done ? `Target of ${target} hit` : ahead.total > 0 ? `of ${target}, ${Math.round(ahead.total)} planned` : `of ${target} this week`}</span></span>
     </button>
   );
 }
