@@ -214,7 +214,8 @@ const todayYmdOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).p
 export type Range = 7 | 30 | 91 | 182 | 365 | 0;
 const RANGES: { r: Range; l: string }[] = [{ r: 7, l: "1W" }, { r: 30, l: "1M" }, { r: 91, l: "3M" }, { r: 182, l: "6M" }, { r: 365, l: "1Y" }, { r: 0, l: "All" }];
 
-export const autoAgg = (days: number): Agg => (days > 500 ? "M" : days > 120 ? "W" : "D");
+/** Charts show days at every range; weeks or months only when you pick them. */
+export const autoAgg = (_days: number): Agg => "D";
 
 /** The date window a chart shows: a preset range ending today (‹ › step through it), or a custom window set by
  *  pinching or dragging the chart. */

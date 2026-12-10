@@ -69,7 +69,7 @@ export default function NutritionTrends({ nutri, onOpenDay }: { nutri: Nutrition
   const span = daysBetween(start, end);
   const zoomed = custom != null && (deskWin != null || !range || span !== range - 1); // dragging along keeps the preset; pinching doesn't
   const lastDay = addDays(today, 7); // you can log a week ahead
-  const agg: Agg = aggPick ?? (custom || deskWin ? (span > 400 ? "M" : span > 120 ? "W" : "D") : range === 0 ? (daysBetween(first, end) > 200 ? "M" : "W") : range >= 182 ? "W" : "D");
+  const agg: Agg = aggPick ?? "D"; // days at every range unless you pick weeks or months
 
   function onPinch(p: Pinch) {
     if (p.phase === "start") { gesture.current = { start, end }; setSel(null); return; }
