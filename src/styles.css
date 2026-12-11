@@ -1942,7 +1942,7 @@ select.input { appearance: auto; }
 .sticky-timer.ending .clock.running { color: var(--signal); }
 .sticky-timer .st-k { font-size: 0.7rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
 .sticky-timer .st-w { font-size: 0.78rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sticky-timer .rest-fill { top: auto; height: 3px; background: color-mix(in srgb, var(--ink) 50%, transparent); }
+.sticky-timer .rest-fill { top: auto; height: 3px; background: var(--in); }
 .sticky-timer.ending .rest-fill { background: var(--signal); }
 .sticky-timer .rest-btns button { background: color-mix(in srgb, var(--ink) 9%, transparent); min-height: 34px; }
 .sticky-timer .btn { min-height: 38px; }
