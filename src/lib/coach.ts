@@ -31,13 +31,14 @@ import { LOW_RUN, adjustedRpe, adjustedSets } from "./readiness";
 import { DELOAD, deloadToday, isDeloadAt } from "./deload";
 import { illnessLightToday, isIllWorkout, todayMode } from "./illness";
 import { comebackStepAt, isComebackWorkout } from "./comeback";
+import { blockWeekAt, expectedRpe, mainLift, pctLoad, pctWeek } from "./blocks";
 
 /** Workouts outside deload weeks (deload sessions don't count towards progression or stalls). */
 export const outsideDeloads = (ws: Workout[]) => ws.filter((w) => !isDeloadAt(w.started_at) && !isIllWorkout(w) && !isComebackWorkout(w)); // and sessions while unwell, or the easy one back
 
 const DAY = 86400000;
 
-export type CoachStatus = "new" | "build_reps" | "add_weight" | "add_set" | "consolidate" | "reset" | "protect" | "recover" | "deload" | "easy" | "readiness_hold" | "comeback";
+export type CoachStatus = "new" | "build_reps" | "add_weight" | "add_set" | "consolidate" | "reset" | "protect" | "recover" | "deload" | "easy" | "readiness_hold" | "comeback" | "block";
 
 export const STATUS_LABEL: Record<CoachStatus, string> = {
   new: "Starting point",
@@ -52,11 +53,12 @@ export const STATUS_LABEL: Record<CoachStatus, string> = {
   readiness_hold: "Hold for readiness",
   easy: "Easy session",
   comeback: "Easing back in",
+  block: "Block plan",
 };
 // Tone for the status chip
 export const STATUS_TONE: Record<CoachStatus, "good" | "neutral" | "warn" | "bad"> = {
   new: "neutral", build_reps: "good", add_weight: "good", add_set: "neutral", consolidate: "neutral", reset: "warn",
-  protect: "bad", recover: "warn", deload: "warn", easy: "warn", readiness_hold: "warn", comeback: "warn",
+  protect: "bad", recover: "warn", deload: "warn", easy: "warn", readiness_hold: "warn", comeback: "warn", block: "good",
 };
 
 export type Progression = "rep_range" | "fixed";
@@ -305,7 +307,11 @@ export function coachExercise(
   const all = liftHistory(exerciseId, workouts, before, formula, excludeId);
   const found = planFor(exerciseId, templates, all, templatePlan);
   if (!found) return null;
-  const plan = normalise(found);
+  let plan = normalise(found);
+  // A training block sets this week's effort (and an extra set on its main lifts from a chosen week)
+  const bw = blockWeekAt(before);
+  const bLift = bw && !bw.deload ? mainLift(bw.block, exerciseId) : null;
+  if (bw && !bw.deload && bw.rpe != null) plan = { ...plan, target_rpe: bw.rpe, sets: plan.sets + (bw.extraSet && bLift ? 1 : 0) };
   // Progress from sessions in this rep range only (bench 3–5 doesn't reset bench 8–10's progression)
   const hist = liftHistory(exerciseId, workouts, before, formula, excludeId, (w, sets) => inRange(w, sets, exerciseId, plan, templates));
   const otherRanges = all.sessions.length > hist.sessions.length;
@@ -586,6 +592,22 @@ export function coachExercise(
     rpe = cb.rpe;
     why = `Easing back in, session ${cb.index} of ${cb.of}: about ${Math.round(cb.factor * 100)}% of your last working weight (${fmtKg(last.top)} kg), your usual reps, and stop by RPE ${cb.rpe}. Strength holds well over a short break; it's work capacity that needs a session or two. This doesn't count towards progression${cb.index < cb.of ? "" : ", and next time picks up from your pre-break numbers"}. If the first set feels harder than RPE 8, take another 10% off or call it a day.`;
     bounce = "";
+  }
+
+  // Block %1RM lifts: sets, reps and load straight from the plan and your training max
+  const pw = bLift ? pctWeek(bLift, bw!.index) : null;
+  const blockNote = bw && !bw.deload && status !== "deload" && status !== "easy" && status !== "recover" && status !== "comeback";
+  if (blockNote && pw && bLift?.tm_kg) {
+    status = "block";
+    weight = pctLoad(bLift.tm_kg, pw.pct, inc);
+    weights = undefined;
+    sets = pw.sets;
+    reps = Array(sets).fill(pw.reps);
+    const exp = expectedRpe(recentE1rm, weight, pw.reps, formula);
+    rpe = exp;
+    why = `${bw!.block.name}, week ${bw!.index + 1}: ${sets} × ${pw.reps} at ${pw.pct}% of your ${fmtKg(bLift.tm_kg)} kg training max${exp != null ? `, which should feel about RPE ${exp}` : ""}. The percentage climbs each week; stop a rep or two short of failure.`;
+  } else if (blockNote && bw!.rpe != null) {
+    why += ` Block week ${bw!.index + 1} of ${bw!.block.weeks}: target RPE ${bw!.rpe}${bw!.extraSet && bLift ? ", plus one set" : ""}.`;
   }
 
   // Readiness load scaling (never up); deload/recover/new/comeback already set their own loads

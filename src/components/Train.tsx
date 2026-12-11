@@ -1,3 +1,4 @@
+import { BlockLine } from "./BlockPages";
 import CircuitResults from "./CircuitResults";
 import type { AppData } from "../App";
 import type { Template } from "../lib/strength";
@@ -19,6 +20,7 @@ interface Props {
   onEditProgram: (p: Program | null) => void;
   onPlan: () => void;
   onExercises: () => void;
+  onBlock?: () => void;
 }
 
 /** "Rounds · 20 min · rest as needed · 16 kg", "EMOM 12 × 1:00", "AMRAP 15 min" */
@@ -30,7 +32,7 @@ export function formatLine(t: Template): string {
   return `Conditioning · ${t.time_cap_min ? `as many of ${t.rounds ?? 0} rounds in ${t.time_cap_min} min` : `${t.rounds ?? t.exercises[0]?.sets ?? 0} rounds`} · ${rest}${kg}`;
 }
 
-export default function Train({ data, onLogCardio, onStart, onResume, onEditTemplate, onChanged, onOpenExercise, onEditProgram, onPlan, onExercises }: Props) {
+export default function Train({ data, onLogCardio, onStart, onResume, onEditTemplate, onChanged, onOpenExercise, onEditProgram, onPlan, onExercises, onBlock }: Props) {
   const { templates, exercises, workouts } = data;
   const exMap = new Map(exercises.map((e) => [e.id, e]));
   const desktop = useDesktop();
@@ -59,6 +61,12 @@ export default function Train({ data, onLogCardio, onStart, onResume, onEditTemp
 
       <ProgramsSection data={data} busyDraft={Boolean(draft)} onStart={onStart} onEdit={onEditProgram} onChanged={onChanged} />
       {data.templates.length > 0 && <button className="btn block" style={{ marginTop: 10 }} onClick={onPlan}>Plan my week</button>}
+      {onBlock && data.templates.length > 0 && (
+        <button className="list-row panel bk-entry" onClick={onBlock}>
+          <span><strong>Training block</strong><span className="small muted" style={{ display: "block" }}><BlockLine /></span></span>
+          <span aria-hidden="true">›</span>
+        </button>
+      )}
 
       {!desktop && <button className="btn ghost block" style={{ marginTop: 14 }} onClick={() => (draft ? onResume() : onStart(null))}>Start an empty workout</button>}
 

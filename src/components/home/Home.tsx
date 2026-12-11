@@ -22,6 +22,7 @@ import Chevrons from "../Chevrons";
 import AdjustSheet from "./AdjustSheet";
 import { comebackNow } from "../../lib/comeback";
 import { quoteFor } from "../../lib/quotes";
+import { currentBlockWeek } from "../../lib/blocks";
 import { FoodStats, FoodToday, RecentActivity, SessionTable, Trends } from "./DeskDash";
 import type { Session } from "../../lib/types";
 import { MODE_TEXT, isSickDay, sickRestDay, todayMode } from "../../lib/illness";
@@ -284,7 +285,7 @@ function HeroCard({ data, hero, onOpen, tag }: { data: AppData; hero: HeroSessio
   return (
     <button className="hero-card" onClick={onOpen} aria-label={`${t.name}, ${hero.label}. Open the session`}>
       <Chevrons />
-      <span className="hero-kicker">{hero.label}</span>
+      <span className="hero-kicker">{hero.label}{heroBlock(hero.label)}</span>
       {tag && <span className="hero-tag">{tag}</span>}
       <FitName text={t.name.toUpperCase()} />
       <span className="hero-facts">
@@ -313,6 +314,13 @@ function Ring({ pct, children }: { pct: number; children?: React.ReactNode }) {
       <span>{children}</span>
     </span>
   );
+}
+
+/** "· Block 2 · W3" on the hero when a block week covers today. */
+function heroBlock(label: string): string {
+  if (label !== "Today" && label !== "Next up") return "";
+  const bw = currentBlockWeek();
+  return bw ? ` · ${bw.block.name.split(" · ")[0]} · ${bw.deload ? "deload" : `W${bw.index + 1}`}` : "";
 }
 
 function DayQuote() {

@@ -63,6 +63,8 @@ import FoodEditor from "./components/food/FoodEditor";
 import RecipeEditor from "./components/food/RecipeEditor";
 import TargetsEditor from "./components/food/TargetsEditor";
 import PhasePage from "./components/food/PhasePage";
+import { BlockAnalysis, BlockForm, BlockLift, BlockTracker } from "./components/BlockPages";
+import { loadBlocks, useBlocks } from "./lib/blocks";
 import { allPhases, loadPhases, usePhases } from "./lib/phases";
 import WeightView from "./components/food/Weight";
 import NutritionTrends from "./components/food/NutritionTrends";
@@ -85,6 +87,10 @@ export type View =
   | { k: "recipe"; recipe: Recipe | null; items?: { food_id: string; grams: number }[] }
   | { k: "targets" }
   | { k: "phase" }
+  | { k: "block" }
+  | { k: "block-lift"; b: string; ex: string }
+  | { k: "block-analysis"; b: string }
+  | { k: "block-edit"; b: string | null }
   | { k: "nutrition" }
   | { k: "weight" }
   | { k: "photos"; add?: boolean };
@@ -229,6 +235,8 @@ export default function App() {
   useEffect(() => { if (userId) void loadDeloads(true).catch(() => undefined); }, [userId]);
   useEffect(() => { if (userId) void loadComebacks().catch(() => undefined); }, [userId]);
   useEffect(() => { if (userId) void loadPhases().catch(() => undefined); }, [userId]);
+  useEffect(() => { if (userId) void loadBlocks().catch(() => undefined); }, [userId]);
+  useBlocks();
   // Morning splash: phone only, and never over a workout or cardio session in progress
   const [splash, closeSplash] = useSplash(!!userId && !desktop);
   usePhases();
@@ -407,6 +415,14 @@ export default function App() {
         <NutritionTrends nutri={data.nutrition} onOpenDay={(d) => { setFoodDay(d); home("food"); }} />
       </>
     );
+  } else if (view.k === "block") {
+    body = <BlockTracker data={data} onClose={() => back()} onLift={(b, ex) => go({ k: "block-lift", b, ex })} onAnalysis={(b) => go({ k: "block-analysis", b })} onEdit={(b) => go({ k: "block-edit", b })} />;
+  } else if (view.k === "block-lift") {
+    body = <BlockLift data={data} blockId={view.b} exerciseId={view.ex} onBack={() => back()} />;
+  } else if (view.k === "block-analysis") {
+    body = <BlockAnalysis data={data} blockId={view.b} onBack={() => back()} />;
+  } else if (view.k === "block-edit") {
+    body = <BlockForm data={data} blockId={view.b} onDone={() => back()} onSaved={(id) => { back(); if (!view.b) go({ k: "block-analysis", b: id }); }} />;
   } else if (view.k === "phase") {
     body = <PhasePage nutri={data.nutrition} setNutri={setNutri} onClose={() => back()} onMacros={() => go({ k: "targets" })} />;
   } else if (view.k === "targets") {
@@ -474,7 +490,7 @@ export default function App() {
       )
     );
   } else if (tab === "train" && desktop) {
-    body = <DeskTrain data={data} onChanged={refresh} onOpenExercise={(id) => { setDeskExercise(id); home("exercises"); }} onPlan={() => go({ k: "plan" })} />;
+    body = <DeskTrain data={data} onChanged={refresh} onOpenExercise={(id) => { setDeskExercise(id); home("exercises"); }} onPlan={() => go({ k: "plan" })} onBlock={() => go({ k: "block" })} />;
   } else if (tab === "train") {
     body = (
       <Train
@@ -487,6 +503,7 @@ export default function App() {
         onOpenExercise={(id) => go({ k: "exercise", id })}
         onEditProgram={(p) => go({ k: "program", program: p })}
         onPlan={() => go({ k: "plan" })}
+        onBlock={() => go({ k: "block" })}
         onExercises={() => home("exercises")}
       />
     );
@@ -557,7 +574,7 @@ export default function App() {
       else home(n);
     };
     // Editors and forms read best at a comfortable width; overview pages use the full width
-    const narrow = ["cardio", "template", "program", "settings", "readiness", "workout", "food-edit", "recipe", "targets", "phase"].includes(view.k);
+    const narrow = ["cardio", "template", "program", "settings", "readiness", "workout", "food-edit", "recipe", "targets", "phase", "block-edit", "block-lift", "block-analysis", "block"].includes(view.k);
     const SECTION: Record<DeskNav, string> = { week: "Dashboard", food: "Food", plan: "Plan my week", train: "Programs & templates", exercises: "Exercises", history: "History", progress: "Progress", settings: "Settings" };
     const sub: string | null = (() => {
       switch (view.k) {
@@ -572,6 +589,7 @@ export default function App() {
         case "recipe": return view.recipe ? "Edit recipe" : "New recipe";
         case "targets": return "Targets";
         case "phase": return "Phase";
+        case "block": case "block-lift": case "block-analysis": case "block-edit": return "Training block";
         case "nutrition": return "Nutrition trends";
         case "weight": return "Weight";
         case "photos": return "Progress photos";
@@ -639,6 +657,7 @@ export default function App() {
   ];
   const links = [
     { key: "adjust", label: "Adjust training", icon: ShortcutIcons.adjust, onClick: () => setAdjustOpen(true) },
+    { key: "block", label: "Training block", icon: ShortcutIcons.block, onClick: () => { setTab("train"); go({ k: "block" }); } },
     { key: "phase", label: "Phase and goal", icon: ShortcutIcons.phase, onClick: () => { setTab("food"); go({ k: "phase" }); } },
     { key: "train", label: "Programs and templates", icon: ShortcutIcons.programs, onClick: () => home("train") },
     ...(plannerOn ? [{ key: "plan", label: "Plan my week", icon: ShortcutIcons.plan, onClick: () => go({ k: "plan" }) }] : []),
