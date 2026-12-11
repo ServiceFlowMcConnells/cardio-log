@@ -2070,3 +2070,21 @@ body.kb-open .live-bar:not(.desk) { display: none; }
 .leg-line.goal { background: none !important; border-top: 2px dashed var(--bike); height: 0 !important; }
 .ph-two > * { min-width: 0; }
 .ph-two .pick-pill { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding-left: 10px; padding-right: 10px; font-size: 0.92rem; }
+
+/* Morning splash (first open after 7am, phone) and the day's quote on the dashboard */
+.qs { position: fixed; inset: 0; z-index: 90; background: var(--ground); display: grid; grid-template-rows: auto 1fr auto; padding: calc(env(safe-area-inset-top) + 28px) 24px calc(env(safe-area-inset-bottom) + 28px); animation: qs-in 0.35s ease-out; }
+.qs::before { content: ""; position: absolute; inset: 0; background: radial-gradient(120% 60% at 0% 0%, color-mix(in srgb, var(--signal) 10%, transparent), transparent 60%); pointer-events: none; }
+.qs > * { position: relative; }
+.qs-top { display: flex; justify-content: space-between; align-items: baseline; }
+.qs-brand { font-family: var(--display); font-weight: 800; letter-spacing: 0.18em; font-size: 0.95rem; }
+.qs-date { font-size: 0.85rem; color: var(--muted); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; }
+.qs-mid { align-self: center; max-width: 560px; }
+.qs-greet { font-family: var(--display); font-weight: 800; font-size: 3.4rem; line-height: 0.95; text-transform: uppercase; margin: 0 0 28px; white-space: pre-line; }
+.qs-q { font-family: var(--display); font-weight: 500; font-size: 2.05rem; line-height: 1.12; margin: 0; }
+.qs-by { display: flex; align-items: center; gap: 10px; margin-top: 20px; font-size: 0.82rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.qs-by::before { content: ""; width: 28px; height: 3px; border-radius: 2px; background: var(--signal); flex: none; }
+@keyframes qs-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .qs { animation: none; } }
+.dq { margin: 18px 0 0; padding: 6px 4px 0; text-align: center; display: grid; gap: 6px; }
+.dq blockquote { margin: 0; font-style: italic; color: var(--muted); font-size: 0.98rem; line-height: 1.35; }
+.dq figcaption { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted); }

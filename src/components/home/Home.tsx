@@ -21,6 +21,7 @@ import { useDesktop } from "../../lib/desktop";
 import Chevrons from "../Chevrons";
 import AdjustSheet from "./AdjustSheet";
 import { comebackNow } from "../../lib/comeback";
+import { quoteFor } from "../../lib/quotes";
 import { FoodStats, FoodToday, RecentActivity, SessionTable, Trends } from "./DeskDash";
 import type { Session } from "../../lib/types";
 import { MODE_TEXT, isSickDay, sickRestDay, todayMode } from "../../lib/illness";
@@ -235,6 +236,7 @@ export default function Home({ data, onPreview, onPlan, goSettings, onScan, onSt
               <LowReadiness checkins={data.checkins} />
               <FoodToday data={data} onOpen={() => onFood?.()} />
               <RecentActivity data={data} onWorkout={onOpenWorkout} onSession={(x) => onOpenSession?.(x)} />
+              <DayQuote />
             </div>
           </div>
         </div>
@@ -262,6 +264,7 @@ export default function Home({ data, onPreview, onPlan, goSettings, onScan, onSt
               <CardioTile data={data} onOpen={onCardio} />
             </div>
             <LowReadiness checkins={data.checkins} />
+            <DayQuote />
           </div>
         </div>
       )}
@@ -309,6 +312,16 @@ function Ring({ pct, children }: { pct: number; children?: React.ReactNode }) {
       </svg>
       <span>{children}</span>
     </span>
+  );
+}
+
+function DayQuote() {
+  const q = quoteFor();
+  return (
+    <figure className="dq">
+      <blockquote>“{q.text}”</blockquote>
+      <figcaption>{q.by} · {q.src}</figcaption>
+    </figure>
   );
 }
 

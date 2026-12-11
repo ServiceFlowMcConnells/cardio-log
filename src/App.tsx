@@ -44,6 +44,8 @@ import TabBar, { type Tab } from "./components/TabBar";
 import Train from "./components/Train";
 import WorkoutLogger, { hasWorkoutDraft, readWorkoutDraft } from "./components/WorkoutLogger";
 import LiveBar from "./components/LiveBar";
+import MorningSplash from "./components/MorningSplash";
+import { useSplash } from "./lib/quotes";
 import ShortcutSheet, { ShortcutIcons } from "./components/ShortcutSheet";
 import WeighInSheet from "./components/WeighInSheet";
 import AdjustSheet from "./components/home/AdjustSheet";
@@ -227,6 +229,8 @@ export default function App() {
   useEffect(() => { if (userId) void loadDeloads(true).catch(() => undefined); }, [userId]);
   useEffect(() => { if (userId) void loadComebacks().catch(() => undefined); }, [userId]);
   useEffect(() => { if (userId) void loadPhases().catch(() => undefined); }, [userId]);
+  // Morning splash: phone only, and never over a workout or cardio session in progress
+  const [splash, closeSplash] = useSplash(!!userId && !desktop);
   usePhases();
   // Android water widget: session, queued taps and today's total kept in step with the app
   const settingsRef = useRef(data.settings);
@@ -657,6 +661,7 @@ export default function App() {
       <MeditationSheet open={meditate} onClose={() => setMeditate(false)}
         onSaved={(t) => { setToast(t); window.setTimeout(() => setToast(null), 2500); }} />
       {toast && <div className="toast" role="status">{toast}</div>}
+      {splash && view.k !== "workout" && view.k !== "cardio" && <MorningSplash onDone={closeSplash} />}
     </>
   );
 }
