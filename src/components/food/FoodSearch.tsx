@@ -135,7 +135,9 @@ export default function FoodSearch({ nutri, onPick, recipes = true, query, setQu
     setBrandErr(null);
     // Products whose name and brand contain every word you typed come first; otherwise Irish, UK, then anywhere
     const rank = (list: DbFood[]) => {
-      const hit = (d: DbFood) => matchScore(`${d.name} ${d.brand ?? ""}`, q) >= 0;
+      // Apostrophes ignored both sides, so "walshs" matches "Walsh's"
+      const noApos = (t: string) => t.replace(/['’`]/g, "");
+      const hit = (d: DbFood) => matchScore(noApos(`${d.name} ${d.brand ?? ""}`), noApos(q)) >= 0;
       return [...list.filter(hit), ...list.filter((d) => !hit(d))];
     };
     let quick: DbFood[] = [];

@@ -17,8 +17,16 @@ const r1 = (n: number) => Math.round(n * 10) / 10;
 export function tidyBrand(v: unknown): string | null {
   let b = String(v ?? "").trim().replace(/^[a-z]{2}:/, "").trim();
   if (!b) return null;
-  if (!/[A-Z]/.test(b)) b = b.replace(/[-_]+/g, " ").replace(/\s+/g, " ").replace(/(^|\s)(\p{L})/gu, (_, a, c) => a + c.toUpperCase());
+  if (!/[A-Z]/.test(b)) b = b.replace(/-s(?=-|$)/g, "'s").replace(/[-_]+/g, " ").replace(/\s+/g, " ").replace(/(^|\s)(\p{L})/gu, (_, a, c) => a + c.toUpperCase());
   return b;
+}
+/** Words for loose matching: lower case, no accents or apostrophes ("Walsh's" → "walshs") */
+const words = (t: string) => t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/['’`]/g, "").split(/[^a-z0-9]+/).filter(Boolean);
+const stem = (w: string) => (w.length > 3 && w.endsWith("s") ? w.slice(0, -1) : w);
+/** How many of the query words appear in a product's name and brand, allowing plurals, possessives and word starts */
+function hits(q: string[], text: string): number {
+  const ws = words(text);
+  return q.filter((t) => ws.some((w) => w.startsWith(t) || stem(w) === stem(t) || (t.length >= 4 && stem(t).startsWith(stem(w)) && w.length >= 4))).length;
 }
 /** A text field that may come back as a string or as { main, en, … } per language. */
 const text = (v: unknown) => (v && typeof v === "object" ? String((v as P).en ?? (v as P).main ?? Object.values(v as P)[0] ?? "") : String(v ?? "")).trim();
@@ -63,7 +71,7 @@ function toFood(p: P) {
 // `countries_tags`). Deep search: the classic world.openfoodfacts.org search, which matches words differently and often
 // finds products the quick one misses. Each request gives up after a few seconds so one slow service can't hang the app.
 async function sal(q: string, country: string | null, size: number): Promise<P[]> {
-  const query = country ? `${q} countries:"en:${country}"` : q;
+  const query = country ? `(${q}) AND countries:"en:${country}"` : q;
   const url = `https://search.openfoodfacts.org/search?q=${encodeURIComponent(query)}&page_size=${size}&langs=en&fields=${FIELDS}`;
   const r = await fetch(url, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(6000) });
   if (!r.ok) throw new Error(`search-a-licious ${r.status}`);
@@ -102,9 +110,9 @@ Deno.serve(async (req) => {
       const f = j?.product ? toFood({ ...j.product, code }) : null;
       return Response.json({ results: f ? [f] : [] }, { headers: cors });
     }
-    const term = String(q ?? "").trim().slice(0, 80).replace(/["\\:()[\]{}^~*?!+\-]/g, " ").replace(/\s+/g, " ").trim();
+    const term = String(q ?? "").trim().slice(0, 80).replace(/['’`]/g, "").replace(/["\\:()[\]{}^~*?!+\-]/g, " ").replace(/\s+/g, " ").trim();
     if (term.length < 2) return Response.json({ results: [] }, { headers: cors });
-    const hits = deep
+    const found = deep
       ? await gather(`deep "${term}"`, [["classic IE", legacy(term, "ireland", 40)], ["classic UK", legacy(term, "united-kingdom", 30)], ["classic world", legacy(term, null, 30)]])
       : await gather(`"${term}"`, [["IE", sal(term, "ireland", 40)], ["UK", sal(term, "united-kingdom", 30)], ["world", sal(term, null, 30)]]).catch(async (e) => {
           console.error(`food-search: quick search down (${e.message}); trying the classic search`);
@@ -112,11 +120,24 @@ Deno.serve(async (req) => {
         });
     const seen = new Set<string>();
     const results = [];
-    for (const p of hits) {
+    for (const p of found) {
       const f = toFood(p);
       if (!f || seen.has(f.ref)) continue;
       seen.add(f.ref);
       results.push(f);
+    }
+    // Few results for several words (often a brand the quick search doesn't match, like "Walshs blaa"):
+    // also look for any of the words, then keep products whose name or brand has most of them
+    const qw = words(term);
+    if (!deep && results.length < 6 && qw.length >= 2) {
+      const anyOf = qw.map((w) => (stem(w) !== w ? `(${w} OR ${stem(w)})` : w)).join(" OR ");
+      const more = await gather(`any "${term}"`, [["IE any", sal(`(${anyOf})`, "ireland", 60)], ["UK any", sal(`(${anyOf})`, "united-kingdom", 40)], ["world any", sal(`(${anyOf})`, null, 40)]]).catch(() => [] as P[]);
+      const need = Math.max(1, qw.length - 1);
+      const scored = more.map((p) => ({ f: toFood(p), i: 0 })).filter((x): x is { f: NonNullable<ReturnType<typeof toFood>>; i: number } => x.f != null && !seen.has(x.f.ref))
+        .map((x, i) => ({ ...x, i, n: hits(qw, `${x.f.name} ${x.f.brand ?? ""}`) }))
+        .filter((x) => x.n >= need)
+        .sort((a, b) => b.n - a.n || a.i - b.i);
+      for (const x of scored) { if (seen.has(x.f.ref)) continue; seen.add(x.f.ref); results.push(x.f); }
     }
     return Response.json({ results }, { headers: cors });
   } catch (e) {
