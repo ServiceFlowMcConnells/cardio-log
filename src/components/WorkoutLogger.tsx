@@ -756,6 +756,8 @@ export default function WorkoutLogger({ workout, template, data, onClose, onSave
           const day = new Date(sug.prev!.workout.started_at).toLocaleDateString("en-IE", { weekday: "short", day: "numeric", month: "short" });
           return `Last · ${day}: ${body}${r != null ? ` @ ${r}` : ""}`;
         })() : null;
+        // The template's target, shown under the coach line: "3 × 8–12 @ RPE 8" (last time moves into Why)
+        const planTxt = plan ? `${plan.sets} × ${plan.rep_min === plan.rep_max ? plan.rep_min : `${plan.rep_min}–${plan.rep_max}`}${plan.target_rpe ? ` @ RPE ${plan.target_rpe}` : ""}` : null;
         const whyShown = whyOpen.has(ex.key);
         // Today's plan from the coach, in the same shape as the template target: "2 × 7 @ RPE 7 · 75 kg · rest 2:00"
         const pr = sug.presc;
@@ -808,10 +810,10 @@ export default function WorkoutLogger({ workout, template, data, onClose, onSave
                   <span className="lc-tag">{STATUS_LABEL[pr.status]}</span>
                   <button type="button" className="why" aria-expanded={whyShown} onClick={() => setWhyOpen((w) => { const n = new Set(w); if (n.has(ex.key)) n.delete(ex.key); else n.add(ex.key); return n; })}>Why {whyShown ? "▾" : "›"}</button>
                 </div>
-                {whyShown && <p className="lc-why small">{pr.why}{plan ? ` Template: ${target}.` : ""}</p>}
+                {whyShown && <p className="lc-why small">{pr.why}{plan ? ` Template: ${target}.` : ""}{plan && lastTxt ? ` ${lastTxt}.` : ""}</p>}
               </>
             )}
-            {lastTxt && <p className="lc-last">{lastTxt}</p>}
+            {plan ? <p className="lc-last">Plan · {planTxt}</p> : lastTxt && <p className="lc-last">{lastTxt}</p>}
 
             <div className="lc-grid lc-head" aria-hidden="true"><span>Set</span><span>kg</span><span>Reps</span><span>RPE</span><span>Log</span></div>
             {ex.sets.map((s, si) => {
