@@ -11,6 +11,8 @@ for (const dir of fs.readdirSync("overlay/res")) {
   for (const f of fs.readdirSync(path.join("overlay/res", dir))) fs.copyFileSync(path.join("overlay/res", dir, f), path.join(root, "res", dir, f));
 }
 
+if (!fs.existsSync(path.join(root, "res/font/barlow_condensed_bold.ttf"))) throw new Error("Barlow Condensed missing: the workflow downloads it into overlay/res/font first");
+
 const mf = path.join(root, "AndroidManifest.xml");
 let xml = fs.readFileSync(mf, "utf8");
 const perms = [
@@ -22,6 +24,9 @@ const perms = [
   '<uses-permission android:name="android.permission.CAMERA" />',
   // Health Connect: steps and sleep from before the app was connected (the plugin declares the read permissions)
   '<uses-permission android:name="android.permission.health.READ_HEALTH_DATA_HISTORY" />',
+  // Rest timer: a short-lived foreground service redraws the notification's progress line while you rest
+  '<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />',
+  '<uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />',
 ];
 for (const p of perms) if (!xml.includes(p.split('"')[1])) xml = xml.replace("</manifest>", `    ${p}\n</manifest>`);
 if (!xml.includes("android.hardware.camera")) xml = xml.replace("</manifest>", '    <uses-feature android:name="android.hardware.camera" android:required="false" />\n</manifest>');
@@ -34,6 +39,10 @@ if (!xml.includes(".WaterWidget")) xml = xml.replace("</application>", `        
         <receiver android:name=".WaterReceiver" android:exported="false" />
     </application>`);
 if (!xml.includes("RestActionReceiver")) xml = xml.replace("</application>", '        <receiver android:name=".RestActionReceiver" android:exported="false" />\n    </application>');
+if (!xml.includes("RestTimerService")) xml = xml.replace("</application>", `        <service android:name=".RestTimerService" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Workout rest countdown with a live progress line" />
+        </service>
+    </application>`);
 fs.writeFileSync(mf, xml);
 
 // Health Connect shows a privacy policy link in its permission screen; point it at the site's page

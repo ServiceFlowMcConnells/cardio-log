@@ -31,6 +31,16 @@ adb shell screencap -p /sdcard/s2.png && adb pull /sdcard/s2.png $OUT/2-shade-af
 SOCK=$(adb shell cat /proc/net/unix | grep -o "webview_devtools_remote_[0-9]*" | head -1)
 adb forward --remove-all; adb forward tcp:9222 localabstract:$SOCK
 node native/e2e/cdp.mjs 9222 state 2>&1 | tee -a $OUT/cdp.txt
+# Same notification with the phone in dark mode, then again a few seconds later (the progress line should have moved)
+adb shell cmd uimode night yes
+sleep 3
+adb shell cmd statusbar expand-notifications
+sleep 2
+adb shell screencap -p /sdcard/s2d.png && adb pull /sdcard/s2d.png $OUT/2b-shade-dark.png
+sleep 6
+adb shell screencap -p /sdcard/s2e.png && adb pull /sdcard/s2e.png $OUT/2c-shade-dark-later.png
+adb shell cmd uimode night no
+adb shell dumpsys activity services ie.traininglog.app | grep -iE "RestTimerService|isForeground|foregroundServiceType" | head -10 > $OUT/service.txt
 adb shell cmd statusbar collapse
 # Lock screen
 adb shell locksettings set-pin 1111 || true

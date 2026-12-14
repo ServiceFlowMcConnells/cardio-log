@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Rest timer notification, in the app's own colours (light) -->
+<resources>
+    <color name="notif_panel">#FFFFFF</color>
+    <color name="notif_btn">#ECECEC</color>
+    <color name="notif_ink">#1D1D1F</color>
+    <color name="notif_muted">#6A6A6A</color>
+    <color name="notif_track">#E2E2E2</color>
+    <color name="notif_go">#1B8F68</color>
+    <color name="notif_end">#E5202E</color>
+</resources>

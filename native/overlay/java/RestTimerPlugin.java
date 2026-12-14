@@ -51,6 +51,7 @@ public class RestTimerPlugin extends Plugin {
         String title = call.getString("title", "Resting");
         String body = call.getString("body", "Time for your next set");
         boolean sound = Boolean.TRUE.equals(call.getBoolean("sound", true));
+        RestTimerCore.markStart(getContext());
         RestTimerCore.saveState(getContext(), endAt, title, body, sound, "app");
         boolean exact = RestTimerCore.start(getContext(), endAt, title, body, sound);
         JSObject r = status();

@@ -27,6 +27,12 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
 
+      - name: Fetch Barlow Condensed (SIL OFL) for the rest notification
+        run: |
+          mkdir -p overlay/res/font
+          curl -sSfL -o overlay/res/font/barlow_condensed_bold.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/barlowcondensed/BarlowCondensed-Bold.ttf
+          test -s overlay/res/font/barlow_condensed_bold.ttf
+
       - name: Install Capacitor
         run: npm install --no-audit --no-fund
 
