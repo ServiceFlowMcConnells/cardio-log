@@ -19,12 +19,6 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
 
-      - name: Fetch Barlow Condensed (SIL OFL) for the rest notification
-        run: |
-          mkdir -p native/overlay/res/font
-          curl -sSfL -o native/overlay/res/font/barlow_condensed_bold.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/barlowcondensed/BarlowCondensed-Bold.ttf
-          test -s native/overlay/res/font/barlow_condensed_bold.ttf
-
       - name: Build debug APK
         working-directory: native
         run: |

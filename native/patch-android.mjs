@@ -11,8 +11,6 @@ for (const dir of fs.readdirSync("overlay/res")) {
   for (const f of fs.readdirSync(path.join("overlay/res", dir))) fs.copyFileSync(path.join("overlay/res", dir, f), path.join(root, "res", dir, f));
 }
 
-if (!fs.existsSync(path.join(root, "res/font/barlow_condensed_bold.ttf"))) throw new Error("Barlow Condensed missing: the workflow downloads it into overlay/res/font first");
-
 const mf = path.join(root, "AndroidManifest.xml");
 let xml = fs.readFileSync(mf, "utf8");
 const perms = [
