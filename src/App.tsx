@@ -349,7 +349,8 @@ export default function App() {
       />
     );
   } else if (view.k === "plan") {
-    body = <WeekPlanner data={data} onClose={() => home()} onSaved={async () => { await refresh(); home(); }} onRefresh={refresh} />;
+    // The planner always sees what's saved (even with the planner shelved), and saving a plan switches it on
+    body = <WeekPlanner data={{ ...data, planned: raw.planned, plannedCardio: raw.plannedCardio }} onClose={() => home()} onSaved={async () => { setPlannerOn(true); await refresh(); home("week"); }} onRefresh={refresh} />;
   } else if (view.k === "program") {
     body = <ProgramEditor program={view.program} data={data} onClose={() => home("train")} onSaved={async () => { await refresh(); home("train"); }} />;
   } else if (view.k === "summary") {
