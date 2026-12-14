@@ -737,7 +737,12 @@ export default function WorkoutLogger({ workout, template, data, onClose, onSave
       {!circuit && draft.exercises.map((ex, ei) => {
         const info = exMap.get(ex.exercise_id);
         const sug = suggestions(ex);
-        const doneSets: WSet[] = ex.sets.filter((s) => s.done).map((s, i) => ({ exercise_id: ex.exercise_id, exercise_position: 0, set_number: i + 1, set_type: s.set_type, weight_kg: parse(s.weight) || 0, reps: parse(s.reps) || 0, rpe: parse(s.rpe) }));
+        // e1RM updates live: logged sets, plus any set you've typed into but not ticked yet (blank boxes use the coach's numbers)
+        const doneSets: WSet[] = ex.sets.flatMap((s, idx) => {
+          if (s.skipped || (!s.done && !s.weight && !s.reps && !s.rpe)) return [];
+          const ph = s.done ? null : placeholderFor(ex, idx, sug);
+          return [{ exercise_id: ex.exercise_id, exercise_position: 0, set_number: idx + 1, set_type: s.set_type, weight_kg: parse(s.weight || ph?.weight || "") || 0, reps: parse(s.reps || ph?.reps || "") || 0, rpe: parse(s.rpe || ph?.rpe || "") }];
+        });
         const top = bestE1rm(doneSets, formula);
         const prevTop = sug.prev ? bestE1rm(sug.prev.sets, formula) : null;
         const plan = ex.plan;
