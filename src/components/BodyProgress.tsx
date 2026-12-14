@@ -5,8 +5,8 @@ import { formatShort } from "../lib/dates";
 import { DayChartCard } from "./DayChart";
 import { hm } from "../lib/health";
 import { ymd } from "../lib/nutrition";
-import { ActivitySections, HydrationChart, MeditationChart } from "./Activity";
-import MoodSection, { shadeDays } from "./MoodSection";
+import { ActivitySections, HydrationChart } from "./Activity";
+import { shadeDays } from "./MoodSection";
 import { useState } from "react";
 
 export default function BodyProgress({ data, onScan }: { data: AppData; onScan: (c: Checkin | null) => void }) {
@@ -17,7 +17,6 @@ export default function BodyProgress({ data, onScan }: { data: AppData; onScan: 
       <>
       <ActivitySections activity={data.activity} target={data.settings.step_target} />
       <HydrationChart target={data.settings.water_target_ml} />
-      <MeditationChart />
       <div className="empty">
         <p>Readiness, sleep and bodyweight trends appear here after your first readiness scan.</p>
         <button className="btn primary" onClick={() => onScan(null)}>Take a readiness scan</button>
@@ -61,11 +60,8 @@ export default function BodyProgress({ data, onScan }: { data: AppData; onScan: 
         />
       )}
 
-      <MoodSection data={data} />
-
       <ActivitySections activity={data.activity} target={data.settings.step_target} part="sleep" />
       <HydrationChart target={data.settings.water_target_ml} />
-      <MeditationChart />
 
       <section className="section">
         <h2>Recent scans</h2>

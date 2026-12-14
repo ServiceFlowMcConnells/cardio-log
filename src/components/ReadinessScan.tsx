@@ -12,7 +12,7 @@ import { deleteCheckin, saveCheckin } from "../lib/strengthData";
 import { formatDay, formatTime } from "../lib/dates";
 import type { SickChoice } from "../lib/illness";
 import { CHOICE_LABEL, SYMPTOMS, belowNeck, stillUnwell } from "../lib/illness";
-import { GAD_INTRO, GAD_ITEMS, GAD_OPTIONS, HEADSPACE_NAME, MOOD_LABELS, gadBand, gadDue, gadScore } from "../lib/mood";
+import { GAD_INTRO, GAD_ITEMS, GAD_OPTIONS, HEADSPACE_NAME, MOOD_LABELS, gadBand, gadScore } from "../lib/mood";
 
 interface Props {
   existing: Checkin | null;
@@ -91,7 +91,8 @@ export default function ReadinessScan({ existing, checkins, saveLabel, onSaved, 
   const toggleSymptom = (id: string) => setSymptoms((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
   // Mood (optional) and the fortnightly Headspace check-in
   const [mood, setMood] = useState<number | null>(existing?.mood ?? null);
-  const gadAsk = existing ? Boolean(existing.gad7) : gadDue(checkins);
+  // The weekly Headspace questions are retired; an old scan that has answers still shows them when edited
+  const gadAsk = existing ? Boolean(existing.gad7) : false;
   const [gad, setGad] = useState<(number | null)[]>(existing?.gad7 ?? Array(7).fill(null));
   const [gadSkip, setGadSkip] = useState(false);
   const gadDone = gad.every((v) => v != null);
