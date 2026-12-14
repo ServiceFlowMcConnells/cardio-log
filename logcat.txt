@@ -1,0 +1,80 @@
+12-14 21:30:07.715   523   578 I AppsFilter: interaction: PackageSetting{835ba6d ie.traininglog.app/10192} -> PackageSetting{b923f40 com.google.android.contacts/10154} BLOCKED
+12-14 21:30:08.052  1055  1055 D CarrierSvcBindHelper: onPackageModified: ie.traininglog.app
+12-14 21:30:08.056  1055  1369 D ImsResolver: maybeAddedImsService, packageName: ie.traininglog.app
+12-14 21:30:08.561  3341  3341 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 122198069, pluginId: RestTimer, methodName: requestPermission
+12-14 21:30:08.572  3341  3341 V Capacitor: callback: 122198069, pluginId: RestTimer, methodName: requestPermission, methodData: {}
+12-14 21:30:08.577  3341  3341 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 122198070, pluginId: RestTimer, methodName: getState
+12-14 21:30:08.580  3341  3341 V Capacitor: callback: 122198070, pluginId: RestTimer, methodName: getState, methodData: {}
+12-14 21:30:08.965  3341  3352 I traininglog.app: Background concurrent copying GC freed 75591(4293KB) AllocSpace objects, 45(2068KB) LOS objects, 49% free, 4477KB/8955KB, paused 36us,19us total 408.530ms
+12-14 21:30:09.605   523  2403 I AppsFilter: interaction: PackageSetting{835ba6d ie.traininglog.app/10192} -> PackageSetting{7a7a61c com.google.android.gm/10146} BLOCKED
+12-14 21:30:10.057   523   551 D AppWidgetServiceImpl: Provider info from ComponentInfo{ie.traininglog.app/ie.traininglog.app.WaterWidget} won't be persisted.
+12-14 21:30:10.562  3341  3341 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 122198071, pluginId: RestTimer, methodName: getState
+12-14 21:30:10.563  3341  3341 V Capacitor: callback: 122198071, pluginId: RestTimer, methodName: getState, methodData: {}
+12-14 21:30:11.035  3341  4147 D ProfileInstaller: Installing profile for ie.traininglog.app
+12-14 21:30:11.145   523  1748 W ProcessStats: Tracking association SourceState{46f8bac ie.traininglog.app/10192 BTop #1765} whose proc state 2 is better than process ProcessState{3821068 com.google.android.gms.persistent/10129 pkg=com.google.android.gms} proc state 4 (13420 skipped)
+12-14 21:30:11.170   523   551 D AppWidgetServiceImpl: Provider info from ComponentInfo{ie.traininglog.app/ie.traininglog.app.WaterWidget} won't be persisted.
+12-14 21:30:11.183  1652  1652 I AiAiEcho: AppFetcherImplV2 updateApps package:[ie.traininglog.app], userId:[0], reason:[package is added.].
+12-14 21:30:11.573  1652  1652 I AiAiEcho: AppFetcherImpl onPackageChanged ie.traininglog.app.
+12-14 21:30:11.576  1652  3218 I AiAiEcho: AppIndexer Package:[ie.traininglog.app] UserProfile:[0] Enabled:[true].
+12-14 21:30:11.576  1652  3218 I AiAiEcho: AppFetcherImplV2 updateApps package:[ie.traininglog.app], userId:[0], reason:[package is updated.].
+12-14 21:30:12.565  3341  3341 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 122198072, pluginId: RestTimer, methodName: getState
+12-14 21:30:12.565  3341  3341 V Capacitor: callback: 122198072, pluginId: RestTimer, methodName: getState, methodData: {}
+12-14 21:30:13.330  1652  1652 I AiAiEcho: AppFetcherImpl onPackageChanged ie.traininglog.app.
+12-14 21:30:13.341  1652  2938 I AiAiEcho: AppIndexer Package:[ie.traininglog.app] UserProfile:[0] Enabled:[true].
+12-14 21:30:13.341  1652  2938 I AiAiEcho: AppFetcherImplV2 updateApps package:[ie.traininglog.app], userId:[0], reason:[package is updated.].
+12-14 21:30:13.691   523  2403 I AppsFilter: interaction: PackageSetting{835ba6d ie.traininglog.app/10192} -> PackageSetting{6fcedea com.google.android.settings.intelligence/10118} BLOCKED
+12-14 21:30:13.692   523  2403 I AppsFilter: interaction: PackageSetting{835ba6d ie.traininglog.app/10192} -> PackageSetting{72ac8db com.google.android.settings.intelligence/10118} BLOCKED
+12-14 21:30:14.580  3341  3341 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 122198073, pluginId: RestTimer, methodName: getState
+12-14 21:30:14.580  3341  3341 V Capacitor: callback: 122198073, pluginId: RestTimer, methodName: getState, methodData: {}
+12-14 21:30:16.558  3341  3341 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 122198074, pluginId: RestTimer, methodName: getState
+12-14 21:30:16.558  3341  3341 V Capacitor: callback: 122198074, pluginId: RestTimer, methodName: getState, methodData: {}
+12-14 21:30:18.391  1429  3673 I FontLog : Package ie.traininglog.app has no metadata [CONTEXT service_id=132 ]
+12-14 21:30:18.392  1505  2988 I BlockstoreStorage: Clearing Blockstore Data for package ie.traininglog.app [CONTEXT service_id=258 ]
+12-14 21:30:18.559  3341  3341 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 122198075, pluginId: RestTimer, methodName: getState
+12-14 21:30:18.559  3341  3341 V Capacitor: callback: 122198075, pluginId: RestTimer, methodName: getState, methodData: {}
+12-14 21:30:19.141   523   578 I AppsFilter: interaction: PackageSetting{835ba6d ie.traininglog.app/10192} -> PackageSetting{c2efa0 com.google.android.googlequicksearchbox/10132} BLOCKED
+12-14 21:30:19.141   523   578 I AppsFilter: interaction: PackageSetting{835ba6d ie.traininglog.app/10192} -> PackageSetting{dc2f759 com.google.android.apps.messaging/10130} BLOCKED
+12-14 21:30:19.141   523   578 I AppsFilter: interaction: PackageSetting{835ba6d ie.traininglog.app/10192} -> PackageSetting{b369f1e com.google.android.gm/10146} BLOCKED
+12-14 21:30:19.141   523   578 I AppsFilter: interaction: PackageSetting{835ba6d ie.traininglog.app/10192} -> PackageSetting{9f113ff com.google.android.devicelockcontroller/10170} BLOCKED
+12-14 21:30:19.141   523   578 I AppsFilter: interaction: PackageSetting{835ba6d ie.traininglog.app/10192} -> PackageSetting{5f765cc com.google.android.rkpdapp/10178} BLOCKED
+12-14 21:30:19.142   523   578 I AppsFilter: interaction: PackageSetting{835ba6d ie.traininglog.app/10192} -> PackageSetting{322b015 com.google.android.settings.intelligence/10118} BLOCKED
+12-14 21:30:19.142   523   578 I AppsFilter: interaction: PackageSetting{835ba6d ie.traininglog.app/10192} -> PackageSetting{ef954bd com.google.android.projection.gearhead/10123} BLOCKED
+12-14 21:30:20.558  3341  3341 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 122198076, pluginId: RestTimer, methodName: getState
+12-14 21:30:20.558  3341  3341 V Capacitor: callback: 122198076, pluginId: RestTimer, methodName: getState, methodData: {}
+12-14 21:30:22.559  3341  3341 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 122198077, pluginId: RestTimer, methodName: getState
+12-14 21:30:22.559  3341  3341 V Capacitor: callback: 122198077, pluginId: RestTimer, methodName: getState, methodData: {}
+12-14 21:30:24.559  3341  3341 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 122198080, pluginId: RestTimer, methodName: getState
+12-14 21:30:24.559  3341  3341 V Capacitor: callback: 122198080, pluginId: RestTimer, methodName: getState, methodData: {}
+12-14 21:30:26.559  3341  3341 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 122198081, pluginId: RestTimer, methodName: getState
+12-14 21:30:26.559  3341  3341 V Capacitor: callback: 122198081, pluginId: RestTimer, methodName: getState, methodData: {}
+12-14 21:30:28.558  3341  3341 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 122198082, pluginId: RestTimer, methodName: getState
+12-14 21:30:28.558  3341  3341 V Capacitor: callback: 122198082, pluginId: RestTimer, methodName: getState, methodData: {}
+12-14 21:30:29.394  3341  3341 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 122198083, pluginId: RestTimer, methodName: requestPermission
+12-14 21:30:29.395  3341  3341 V Capacitor: callback: 122198083, pluginId: RestTimer, methodName: requestPermission, methodData: {}
+12-14 21:30:29.405  3341  3341 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 122198084, pluginId: RestTimer, methodName: start
+12-14 21:30:29.406  3341  3341 V Capacitor: callback: 122198084, pluginId: RestTimer, methodName: start, methodData: {"endAt":1.7972839194045E12,"title":"Resting","body":"Next: Bench Press, set 2","sound":true}
+12-14 21:30:29.418   523  2404 I ActivityManager: Background started FGS: Allowed [callingPackage: ie.traininglog.app; callingUid: 10192; uidState: TOP ; uidBFSL: [BFSL]; intent: Intent { cmp=ie.traininglog.app/.RestTimerService }; code:PROC_STATE_TOP; tempAllowListReason:<null>; targetSdkVersion:34; callerTargetSdkVersion:34; startForegroundCount:0; bindFromPackage:null: isBindService:false]
+12-14 21:30:29.708   523   523 V ActivityThread: getPackageInfo() caused update to cached ApplicationInfo for package ie.traininglog.app
+12-14 21:30:29.715   523   523 D nativeloader: Configuring clns-18 for other apk . target_sdk_version=34, uses_libraries=, library_path=/data/app/~~llnf7sd4HxhPClZqyEba5g==/ie.traininglog.app-dYRN0R6WTUhHPwUbMAjAiw==/lib/x86_64, permitted_path=/data:/mnt/expand
+12-14 21:30:29.851   523   540 V WindowManager:     info={id=9 t=OPEN f=0x0 trk=0 r=[0@Point(0, 0)] c=[{WCT{RemoteToken{acf1a56 Task{11dc1f4 #1 type=home}}} m=TO_FRONT f=MOVE_TO_TOP leash=Surface(name=Task=1)/@0xe76e4ae sb=Rect(0, 0 - 1080, 2400) eb=Rect(0, 0 - 1080, 2400) d=0},{WCT{RemoteToken{45afa18 Task{6e2f82f #8 type=standard A=10192:ie.traininglog.app}}} m=TO_BACK f=NONE leash=Surface(name=Task=8)/@0x2437a9c sb=Rect(0, 0 - 1080, 2400) eb=Rect(0, 0 - 1080, 2400) d=0}]}
+12-14 21:30:30.163   839   839 V ActivityThread: getPackageInfo() caused update to cached ApplicationInfo for package ie.traininglog.app
+12-14 21:30:31.955   523   578 I AppsFilter: interaction: PackageSetting{835ba6d ie.traininglog.app/10192} -> PackageSetting{db4e4f com.google.android.youtube/10139} BLOCKED
+12-14 21:30:31.955   523   578 I AppsFilter: interaction: PackageSetting{835ba6d ie.traininglog.app/10192} -> PackageSetting{f5699dc com.google.android.as/10125} BLOCKED
+12-14 21:30:31.955   523   578 I AppsFilter: interaction: PackageSetting{835ba6d ie.traininglog.app/10192} -> PackageSetting{a7f2d7f com.google.android.apps.maps/10153} BLOCKED
+12-14 21:30:31.955   523   578 I AppsFilter: interaction: PackageSetting{835ba6d ie.traininglog.app/10192} -> PackageSetting{6e8bae5 com.google.android.contacts/10154} BLOCKED
+12-14 21:30:34.181   523   578 I AppsFilter: interaction: PackageSetting{835ba6d ie.traininglog.app/10192} -> PackageSetting{284988f com.google.android.apps.messaging/10130} BLOCKED
+12-14 21:30:35.972   523   578 I AppsFilter: interaction: PackageSetting{835ba6d ie.traininglog.app/10192} -> PackageSetting{c70a920 com.google.android.apps.messaging/10130} BLOCKED
+12-14 21:30:35.972   523   578 I AppsFilter: interaction: PackageSetting{835ba6d ie.traininglog.app/10192} -> PackageSetting{e3ff2d9 com.google.android.contacts/10154} BLOCKED
+12-14 21:30:40.582   523   578 I AppsFilter: interaction: PackageSetting{835ba6d ie.traininglog.app/10192} -> PackageSetting{2ebe898 com.google.android.googlequicksearchbox/10132} BLOCKED
+12-14 21:30:40.582   523   578 I AppsFilter: interaction: PackageSetting{835ba6d ie.traininglog.app/10192} -> PackageSetting{ce088f1 com.google.android.gm/10146} BLOCKED
+12-14 21:30:45.799  3341  3341 V Capacitor/Plugin: To native (Capacitor plugin): callbackId: 122198085, pluginId: RestTimer, methodName: getState
+12-14 21:30:45.799  3341  3341 V Capacitor: callback: 122198085, pluginId: RestTimer, methodName: getState, methodData: {}
+12-14 21:30:46.386   523   578 I AppsFilter: interaction: PackageSetting{835ba6d ie.traininglog.app/10192} -> PackageSetting{772252d com.google.android.apps.messaging/10130} BLOCKED
+12-14 21:30:54.908   523  1998 I AppsFilter: interaction: PackageSetting{835ba6d ie.traininglog.app/10192} -> PackageSetting{d22c10e com.google.android.settings.intelligence/10118} BLOCKED
+12-14 21:30:57.511   523   578 I AppsFilter: interaction: PackageSetting{835ba6d ie.traininglog.app/10192} -> PackageSetting{d2a81b2 com.google.android.as/10125} BLOCKED
+12-14 21:30:59.942  5417  5417 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-14 21:30:59.970  5417  5417 I AndroidRuntime: Using default boot image
+12-14 21:30:59.970  5417  5417 I AndroidRuntime: Leaving lock profiling enabled
+12-14 21:31:00.610  5417  5417 D AndroidRuntime: Calling main entry com.android.commands.locksettings.LockSettingsCmd
+12-14 21:31:02.169  5417  5417 D AndroidRuntime: Shutting down VM
+12-14 21:31:09.149   523   578 I AppsFilter: interaction: PackageSetting{835ba6d ie.traininglog.app/10192} -> PackageSetting{9f730ae com.google.android.contacts/10154} BLOCKED

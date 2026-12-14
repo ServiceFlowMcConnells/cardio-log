@@ -1,0 +1,60 @@
+12-14 21:32:44.205  6682  6682 D AndroidRuntime: Shutting down VM
+12-14 21:32:45.177  5719  5748 D WM-SystemJobScheduler: Scheduling work ID f8f78e53-ed0f-432f-9dd8-a80c44eefd25Job ID 5
+12-14 21:32:45.180  5719  5748 D WM-GreedyScheduler: Starting tracking for f8f78e53-ed0f-432f-9dd8-a80c44eefd25
+12-14 21:32:45.190  5719  5744 D WM-ConstraintTracker: NetworkStateTracker24: initial state = NetworkState(isConnected=false, isValidated=false, isMetered=true, isNotRoaming=false)
+12-14 21:32:45.190  5719  5744 D WM-NetworkStateTracker: Registering network callback
+12-14 21:32:45.194  5719  5744 D WM-GreedyScheduler: Constraints not met: Cancelling work ID WorkGenerationalId(workSpecId=f8f78e53-ed0f-432f-9dd8-a80c44eefd25, generation=0)
+12-14 21:32:49.043  6718  6718 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-14 21:32:49.047  6718  6718 I AndroidRuntime: Using default boot image
+12-14 21:32:49.048  6718  6718 I AndroidRuntime: Leaving lock profiling enabled
+12-14 21:32:49.145  6718  6718 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-14 21:32:50.215  6718  6718 D AndroidRuntime: Shutting down VM
+12-14 21:32:54.391  5719  6389 D WM-NetworkStateTracker: Network capabilities changed: [ Transports: CELLULAR Capabilities: MMS&SUPL&DUN&FOTA&IMS&CBS&INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VPN&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED&NOT_VCN_MANAGED LinkUpBandwidth>=14Kbps LinkDnBandwidth>=14Kbps Specifier: <TelephonyNetworkSpecifier [mSubId = 1]> UnderlyingNetworks: Null]
+12-14 21:32:54.498  5719  6389 D WM-NetworkStateTracker: Network capabilities changed: [ Transports: CELLULAR Capabilities: MMS&SUPL&DUN&FOTA&IMS&CBS&INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VPN&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED&NOT_VCN_MANAGED LinkUpBandwidth>=14Kbps LinkDnBandwidth>=14Kbps Specifier: <TelephonyNetworkSpecifier [mSubId = 1]> UnderlyingNetworks: Null]
+12-14 21:32:54.499  5719  5744 D WM-GreedyScheduler: Constraints met: Scheduling work ID WorkGenerationalId(workSpecId=f8f78e53-ed0f-432f-9dd8-a80c44eefd25, generation=0)
+12-14 21:32:54.502  5719  5744 D WM-Processor: Processor: processing WorkGenerationalId(workSpecId=f8f78e53-ed0f-432f-9dd8-a80c44eefd25, generation=0)
+12-14 21:32:54.506  5719  5719 D WM-WorkerWrapper: Starting work for ie.traininglog.app.WaterSyncWorker
+12-14 21:32:54.537  5719  5719 D WM-SystemJobService: onStartJob for WorkGenerationalId(workSpecId=f8f78e53-ed0f-432f-9dd8-a80c44eefd25, generation=0)
+12-14 21:32:54.540  5719  5748 D WM-Processor: Work WorkGenerationalId(workSpecId=f8f78e53-ed0f-432f-9dd8-a80c44eefd25, generation=0) is already enqueued for processing
+12-14 21:32:55.809  5719  5748 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=f8f78e53-ed0f-432f-9dd8-a80c44eefd25, tags={ ie.traininglog.app.WaterSyncWorker } ]
+12-14 21:32:55.810  5719  5719 D WM-Processor: Processor f8f78e53-ed0f-432f-9dd8-a80c44eefd25 executed; reschedule = false
+12-14 21:32:55.811  5719  5719 D WM-GreedyScheduler: Stopping tracking for WorkGenerationalId(workSpecId=f8f78e53-ed0f-432f-9dd8-a80c44eefd25, generation=0)
+12-14 21:32:55.812  5719  5719 D WM-SystemJobService: f8f78e53-ed0f-432f-9dd8-a80c44eefd25 executed on JobScheduler
+12-14 21:32:55.814  5719  5744 D WM-GreedyScheduler: Cancelling work ID f8f78e53-ed0f-432f-9dd8-a80c44eefd25
+12-14 21:32:55.818  5719  5744 D WM-NetworkStateTracker: Unregistering network callback
+12-14 21:33:12.403  6760  6760 I AndroidRuntime: VM exiting with result code 0, cleanup skipped.
+12-14 21:33:16.769  6972  6972 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-14 21:33:16.774  6972  6972 I AndroidRuntime: Using default boot image
+12-14 21:33:16.774  6972  6972 I AndroidRuntime: Leaving lock profiling enabled
+12-14 21:33:16.927  6972  6972 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-14 21:33:18.013  6972  6972 D AndroidRuntime: Shutting down VM
+12-14 21:33:18.988  5719  5744 D WM-SystemJobScheduler: Scheduling work ID e4211775-52c8-473e-bf88-11269e451f20Job ID 6
+12-14 21:33:18.991  5719  5744 D WM-GreedyScheduler: Starting tracking for e4211775-52c8-473e-bf88-11269e451f20
+12-14 21:33:19.004  5719  5748 D WM-ConstraintTracker: NetworkStateTracker24: initial state = NetworkState(isConnected=false, isValidated=false, isMetered=true, isNotRoaming=false)
+12-14 21:33:19.004  5719  5748 D WM-NetworkStateTracker: Registering network callback
+12-14 21:33:19.006  5719  5748 D WM-GreedyScheduler: Constraints not met: Cancelling work ID WorkGenerationalId(workSpecId=e4211775-52c8-473e-bf88-11269e451f20, generation=0)
+12-14 21:33:21.985  7001  7001 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-14 21:33:21.990  7001  7001 I AndroidRuntime: Using default boot image
+12-14 21:33:21.990  7001  7001 I AndroidRuntime: Leaving lock profiling enabled
+12-14 21:33:22.093  7001  7001 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-14 21:33:23.159  7001  7001 D AndroidRuntime: Shutting down VM
+12-14 21:33:26.307  5719  6389 D WM-NetworkStateTracker: Network capabilities changed: [ Transports: CELLULAR Capabilities: MMS&SUPL&DUN&FOTA&IMS&CBS&INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VPN&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED&NOT_VCN_MANAGED LinkUpBandwidth>=14Kbps LinkDnBandwidth>=14Kbps Specifier: <TelephonyNetworkSpecifier [mSubId = 1]> UnderlyingNetworks: Null]
+12-14 21:33:26.437  5719  5719 D WM-SystemJobService: onStartJob for WorkGenerationalId(workSpecId=e4211775-52c8-473e-bf88-11269e451f20, generation=0)
+12-14 21:33:26.440  5719  5748 D WM-Processor: Processor: processing WorkGenerationalId(workSpecId=e4211775-52c8-473e-bf88-11269e451f20, generation=0)
+12-14 21:33:26.444  5719  5719 D WM-WorkerWrapper: Starting work for ie.traininglog.app.WaterSyncWorker
+12-14 21:33:26.447  5719  6389 D WM-NetworkStateTracker: Network capabilities changed: [ Transports: CELLULAR Capabilities: MMS&SUPL&DUN&FOTA&IMS&CBS&INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VPN&VALIDATED&NOT_ROAMING&FOREGROUND&NOT_CONGESTED&NOT_SUSPENDED&NOT_VCN_MANAGED LinkUpBandwidth>=14Kbps LinkDnBandwidth>=14Kbps Specifier: <TelephonyNetworkSpecifier [mSubId = 1]> UnderlyingNetworks: Null]
+12-14 21:33:26.448  5719  5744 D WM-GreedyScheduler: Constraints met: Scheduling work ID WorkGenerationalId(workSpecId=e4211775-52c8-473e-bf88-11269e451f20, generation=0)
+12-14 21:33:26.476  5719  5744 D WM-Processor: Work WorkGenerationalId(workSpecId=e4211775-52c8-473e-bf88-11269e451f20, generation=0) is already enqueued for processing
+12-14 21:33:27.617  5719  5744 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=e4211775-52c8-473e-bf88-11269e451f20, tags={ ie.traininglog.app.WaterSyncWorker } ]
+12-14 21:33:27.619  5719  5719 D WM-Processor: Processor e4211775-52c8-473e-bf88-11269e451f20 executed; reschedule = false
+12-14 21:33:27.619  5719  5719 D WM-GreedyScheduler: Stopping tracking for WorkGenerationalId(workSpecId=e4211775-52c8-473e-bf88-11269e451f20, generation=0)
+12-14 21:33:27.621  5719  5719 D WM-SystemJobService: e4211775-52c8-473e-bf88-11269e451f20 executed on JobScheduler
+12-14 21:33:27.622  5719  5744 D WM-GreedyScheduler: Cancelling work ID e4211775-52c8-473e-bf88-11269e451f20
+12-14 21:33:27.622  5719  5719 D WM-SystemJobService: onStopJob for WorkGenerationalId(workSpecId=e4211775-52c8-473e-bf88-11269e451f20, generation=0)
+12-14 21:33:27.626  5719  5744 D WM-NetworkStateTracker: Unregistering network callback
+12-14 21:33:37.130  2926  3115 I WM-WorkerWrapper: Worker result RETRY for Work [ id=0e2933f3-74d7-4102-a2ed-ef6c6f6781c7, tags={ com.google.apps.tiktok.contrib.work.TikTokListenableWorker, TikTokWorker#com.android.dialer.businessvoice.control.worker.ConstellationSyncWorker } ]
+12-14 21:33:59.350  7229  7229 D AndroidRuntime: >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+12-14 21:33:59.355  7229  7229 I AndroidRuntime: Using default boot image
+12-14 21:33:59.355  7229  7229 I AndroidRuntime: Leaving lock profiling enabled
+12-14 21:33:59.456  7229  7229 D AndroidRuntime: Calling main entry com.android.commands.uiautomator.Launcher
+12-14 21:34:00.493  7229  7229 D AndroidRuntime: Shutting down VM

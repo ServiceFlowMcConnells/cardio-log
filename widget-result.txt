@@ -1,0 +1,9 @@
+widget starts at 2000 ml (today's real total)
+PASS widget adds 250 ml at once while offline (2250)
+PASS nothing saved while offline (0)
+PASS exactly one row after going online (1)
+PASS second tap shown offline (2500)
+PASS two taps, two rows (no duplicate from the race) (2)
+PASS distinct client_ids (2)
+PASS widget total after sync (2500)
+WIDGET E2E: PASS

@@ -1,0 +1,4 @@
+  * ServiceRecord{c4fb703 u0 ie.traininglog.app/.RestTimerService}
+    intent={cmp=ie.traininglog.app/.RestTimerService}
+    infoAllowStartForeground=[callingPackage: ie.traininglog.app; callingUid: 10192; uidState: TOP ; uidBFSL: [BFSL]; intent: Intent { cmp=ie.traininglog.app/.RestTimerService }; code:PROC_STATE_TOP; tempAllowListReason:<null>; targetSdkVersion:34; callerTargetSdkVersion:34; startForegroundCount:0; bindFromPackage:null: isBindService:false]
+    isForeground=true foregroundId=1001 types=40000000 foregroundNoti=Notification(channel=rest_live shortcut=null contentView=ie.traininglog.app/0x7f0b0023 vibrate=null sound=null defaults=0x0 flags=0x6a color=0xff1f242b category=stopwatch groupKey=silent vis=PUBLIC)

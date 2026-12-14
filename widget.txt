@@ -1,0 +1,9 @@
+{"error":null,"ok":true,"web":true,"since":"2026-12-14T21:31:41.291Z"}
+web session: "set"
+plugin: "true"
+setSession: "{\"ok\":true}"
+pinWidget: "{\"ok\":true}"
+{"ml":250,"source":"widget","local_date":"2026-12-14"}
+{"ml":250,"source":"widget","local_date":"2026-12-14"}
+widget state: "{\"shown\":2500,\"target\":3000,\"increment\":250,\"queued\":0,\"signedIn\":true,\"widgets\":true}"
+{"deleted":2}
