@@ -51,6 +51,7 @@ export const Icon = {
   star: (on: boolean) => <svg viewBox="0 0 24 24" width="17" height="17" fill={on ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" /></svg>,
   check: <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>,
   addBelow: sv(<path d="M4 6h16M4 11h16M12 15v6M9 18h6" />),
+  chart: sv(<path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />),
   dup: sv(<><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V4H4v12h4" /></>),
   skip: sv(<path d="M4 6l7 6-7 6zM12 6l7 6-7 6z" />),
   bin: sv(<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" />),

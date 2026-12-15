@@ -366,6 +366,17 @@ export default function WorkoutLogger({ workout, template, data, onClose, onSave
     try { localStorage.setItem(UNPIN_KEY, JSON.stringify([...n])); } catch { /* no storage */ }
     return n;
   });
+  /** Switch what the stat under the sets shows; saved on the exercise, so it carries to the next session */
+  async function setProgressStat(exId: string, mode: "e1rm" | "volume") {
+    const info = exMap.get(exId);
+    if (!info) return;
+    try {
+      await saveExercise({ ...info, progress_stat: mode });
+      onCreatedExercise();
+    } catch (e) {
+      setError(e instanceof Error ? `Couldn't change it: ${e.message}` : "Couldn't change it.");
+    }
+  }
   async function saveNote() {
     if (!noteEdit) return;
     const info = exMap.get(noteEdit.exId);
@@ -745,6 +756,11 @@ export default function WorkoutLogger({ workout, template, data, onClose, onSave
         });
         const top = bestE1rm(doneSets, formula);
         const prevTop = sug.prev ? bestE1rm(sug.prev.sets, formula) : null;
+        // Or total volume (kg × reps over working sets) against last time's, if this exercise is set to show it
+        const showVol = info?.progress_stat === "volume";
+        const vol = (xs: WSet[]) => xs.filter((x) => x.set_type !== "warmup").reduce((a, x) => a + x.weight_kg * x.reps, 0);
+        const curVol = vol(doneSets);
+        const prevVol = sug.prev ? vol(sug.prev.sets) : 0;
         const plan = ex.plan;
         const target = plan
           ? `${plan.sets} × ${plan.rep_min === plan.rep_max ? plan.rep_min : `${plan.rep_min}–${plan.rep_max}`}${plan.target_rpe ? ` @ RPE ${plan.target_rpe}` : ""} · rest ${fmtRest(plan.rest_sec ?? settings.default_rest_sec)}`
@@ -856,7 +872,9 @@ export default function WorkoutLogger({ workout, template, data, onClose, onSave
               {ex.sets.some((x) => x.set_type === "warmup")
                 ? <button type="button" onClick={() => updEx(ex.key, (e) => { const i = e.sets.map((x) => x.set_type).lastIndexOf("warmup"); const a = [...e.sets]; a.splice(i + 1, 0, emptySet("warmup")); return { ...e, sets: a }; })}>+ Warm-up set</button>
                 : <button type="button" onClick={() => addWarmups(ex, sug)}>+ Warm-ups</button>}
-              {top != null && <span className="lc-stat">e1RM <b>{fmtKg(Math.round(top * 10) / 10)}</b>{prevTop && !lighterDay && !comeback ? <> · <Delta v={pctChange(top, prevTop)} /></> : null}</span>}
+              {showVol
+                ? curVol > 0 && <span className="lc-stat">Volume <b>{Math.round(curVol).toLocaleString("en-IE")} kg</b>{prevVol > 0 && !lighterDay && !comeback ? <> · <Delta v={pctChange(curVol, prevVol)} /></> : null}</span>
+                : top != null && <span className="lc-stat">e1RM <b>{fmtKg(Math.round(top * 10) / 10)}</b>{prevTop && !lighterDay && !comeback ? <> · <Delta v={pctChange(top, prevTop)} /></> : null}</span>}
             </div>
           </section>
         );
@@ -873,6 +891,7 @@ export default function WorkoutLogger({ workout, template, data, onClose, onSave
             <Popover at={menu.at} onClose={closeMenu} label={`${info?.name ?? "Exercise"} options`}>
               <p className="pop-h">{info?.name ?? "Exercise"}</p>
               <button role="menuitem" onClick={act(() => setNoteEdit({ exId: ex.exercise_id, text: info?.notes ?? "" }))}>{Icon.note}{info?.notes ? "Edit note" : "Add a note"}</button>
+              <button role="menuitem" onClick={act(() => void setProgressStat(ex.exercise_id, info?.progress_stat === "volume" ? "e1rm" : "volume"))}>{Icon.chart}{info?.progress_stat === "volume" ? "Show e1RM, not volume" : "Show volume, not e1RM"}</button>
               <button role="menuitem" disabled={ei === 0} onClick={act(() => moveEx(ei, -1))}>{Icon.up}Move up</button>
               <button role="menuitem" disabled={ei === draft.exercises.length - 1} onClick={act(() => moveEx(ei, 1))}>{Icon.down}Move down</button>
               <button role="menuitem" onClick={act(() => setPicking({ replaceKey: ex.key }))}>{Icon.swap}Swap for today</button>

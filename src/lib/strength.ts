@@ -36,6 +36,8 @@ export interface Exercise {
   archived: boolean;
   increment_kg: number | null; // overrides the default weight jump
   secondary?: Muscle[] | null; // also trained (half a set each); null = inferred from the name
+  /** What the logger shows under the sets: best e1RM or total volume, each vs last time */
+  progress_stat?: "e1rm" | "volume";
 }
 
 // ---------- Secondary muscles ----------
