@@ -760,7 +760,9 @@ export default function WorkoutLogger({ workout, template, data, onClose, onSave
         const showVol = info?.progress_stat === "volume";
         const vol = (xs: WSet[]) => xs.filter((x) => x.set_type !== "warmup").reduce((a, x) => a + x.weight_kg * x.reps, 0);
         const curVol = vol(doneSets);
-        const prevVol = sug.prev ? vol(sug.prev.sets) : 0;
+        // Volume compares with the last time you did this exercise at all (not the last session in this rep range)
+        const lastAny = showVol ? previousFor(ex.exercise_id, workouts, draft.started_at, draft.id) : null;
+        const prevVol = lastAny ? vol(lastAny.sets) : 0;
         const plan = ex.plan;
         const target = plan
           ? `${plan.sets} × ${plan.rep_min === plan.rep_max ? plan.rep_min : `${plan.rep_min}–${plan.rep_max}`}${plan.target_rpe ? ` @ RPE ${plan.target_rpe}` : ""} · rest ${fmtRest(plan.rest_sec ?? settings.default_rest_sec)}`
