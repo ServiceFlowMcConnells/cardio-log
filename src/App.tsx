@@ -65,6 +65,7 @@ import TargetsEditor from "./components/food/TargetsEditor";
 import PhasePage from "./components/food/PhasePage";
 import { BlockAnalysis, BlockForm, BlockLift, BlockTracker } from "./components/BlockPages";
 import { loadBlocks, useBlocks } from "./lib/blocks";
+import { loadChoices, useChoices } from "./lib/coachChoices";
 import { allPhases, loadPhases, usePhases } from "./lib/phases";
 import WeightView from "./components/food/Weight";
 import NutritionTrends from "./components/food/NutritionTrends";
@@ -236,6 +237,8 @@ export default function App() {
   useEffect(() => { if (userId) void loadComebacks().catch(() => undefined); }, [userId]);
   useEffect(() => { if (userId) void loadPhases().catch(() => undefined); }, [userId]);
   useEffect(() => { if (userId) void loadBlocks().catch(() => undefined); }, [userId]);
+  useEffect(() => { if (userId) void loadChoices().catch(() => undefined); }, [userId]);
+  useChoices();
   useBlocks();
   // Morning splash: phone only, and never over a workout or cardio session in progress
   const [splash, closeSplash] = useSplash(!!userId && !desktop);

@@ -5,7 +5,9 @@ import { SET_TYPE_LABEL, compareWorkout, e1rm, fmtKg, fmtTonnage, pctChange , ci
 import { formatDay, formatTime } from "../lib/dates";
 import { Delta } from "./WorkoutLogger";
 import { BAND_LABEL, adjustmentFor, bandFor, latestPhase, lowReadinessCount } from "../lib/readiness";
-import { STATUS_LABEL, STATUS_TONE, coachExercise, deloadActive, rangePicker, verdict } from "../lib/coach";
+import { STATUS_LABEL, STATUS_TONE, coachExercise, deloadActive, incrementFor, rangePicker, verdict, type Prescription } from "../lib/coach";
+import { clearChoice, saveChoice, useChoices, type CoachChoice } from "../lib/coachChoices";
+import { useState } from "react";
 
 interface Props {
   workoutId: string;
@@ -41,7 +43,7 @@ export default function WorkoutSummary({ workoutId, data, onDone, onEdit }: Prop
     const before = coachExercise(exMap.get(id), id, planOf(id), workouts, data.templates, w.started_at,
       { ...coachOpts, adj: checkin ? adjustmentFor(checkin) : null, deload: isDeloadAt(w.started_at), excludeId: w.id, phase: latestPhase(data.checkins.filter((c) => c.checked_at <= w.started_at)), lowRun: lowReadinessCount(data.checkins, new Date(w.started_at).getTime()) });
     const next = coachExercise(exMap.get(id), id, planOf(id), workouts, data.templates, new Date(Date.now() + 1000).toISOString(),
-      { ...coachOpts, adj: null, deload: deloadActive(settings.deload_until), phase: latestPhase(data.checkins), lowRun: lowReadinessCount(data.checkins) });
+      { ...coachOpts, adj: null, deload: deloadActive(settings.deload_until), phase: latestPhase(data.checkins), lowRun: lowReadinessCount(data.checkins), ignoreChoice: true });
     const isLatest = workouts.filter((x) => x.sets.some((s) => s.exercise_id === id))[0]?.id === w.id;
     return { before, next: isLatest ? next : null };
   };
@@ -86,6 +88,13 @@ export default function WorkoutSummary({ workoutId, data, onDone, onEdit }: Prop
           ? `Compared with ${c.previous.name} on ${formatDay(new Date(c.previous.started_at))}. Intensity uses your best estimated 1RM going into this workout, so both sessions are measured the same way.`
           : "First time logging this workout. Next time you'll see volume and intensity against this one."}
       </p>
+
+      {!(tpl?.kind === "conditioning" || w.circuit_result) && (
+        <NextReview w={w} items={c.exercises.map((e) => {
+          const { next } = coachFor(e.exerciseId);
+          return { id: e.exerciseId, name: exMap.get(e.exerciseId)?.name ?? "Exercise", next, inc: incrementFor(exMap.get(e.exerciseId), settings.weight_increment), plan: planOf(e.exerciseId) };
+        })} />
+      )}
 
       {prs.length > 0 && (
         <section className="section">
@@ -162,5 +171,82 @@ export default function WorkoutSummary({ workoutId, data, onDone, onEdit }: Prop
 
       <button className="btn primary block" style={{ marginTop: 18 }} onClick={onDone}>Done</button>
     </>
+  );
+}
+
+// ---------- End-of-workout review: accept, nudge or decline each change for next session ----------
+interface ReviewItem { id: string; name: string; next: Prescription | null; inc: number; plan: { rep_min: number; rep_max: number } | null }
+const NOTABLE = new Set(["retry", "reset", "protect", "add_set", "consolidate"]);
+
+function NextReview({ w, items }: { w: Workout; items: ReviewItem[] }) {
+  const choices = useChoices();
+  const rows = items.flatMap((it) => {
+    if (!it.next || it.next.weight == null) return [];
+    const work = w.sets.filter((x) => x.exercise_id === it.id && x.set_type !== "warmup" && x.reps > 0);
+    if (!work.length) return [];
+    const top = Math.max(...work.map((x) => x.weight_kg));
+    const topReps = work.filter((x) => x.weight_kg === top).map((x) => x.reps);
+    const changed = it.next.weight !== top || it.next.sets !== work.length || NOTABLE.has(it.next.status);
+    return [{ ...it, next: it.next, top, topReps, changed }];
+  });
+  if (!rows.length) return null;
+  const shown = rows.filter((r) => r.changed);
+  const same = rows.filter((r) => !r.changed);
+  return (
+    <section className="section">
+      <h2 style={{ marginBottom: 4 }}>Next session</h2>
+      <p className="small muted" style={{ margin: "0 0 8px" }}>{shown.length ? "Accept the coach's change, nudge the weight, or decline to repeat today's." : "No changes: every lift carries on as planned."}</p>
+      {shown.length > 0 && (
+        <div className="panel nr-list">
+          {shown.map((r) => <ReviewRow key={r.id} w={w} r={r} choice={choices.get(r.id)?.workout_id === w.id ? choices.get(r.id)! : null} />)}
+        </div>
+      )}
+      {same.length > 0 && <p className="small muted" style={{ marginTop: 8 }}>{same.length === rows.length ? "" : `${same.length} more: `}{same.map((r) => r.name).join(", ")}. Same weight, keep building reps.</p>}
+    </section>
+  );
+}
+
+function ReviewRow({ w, r, choice }: { w: Workout; r: ReviewItem & { next: Prescription; top: number; topReps: number[] }; choice: CoachChoice | null }) {
+  const sug = r.next.weight as number;
+  const [kg, setKg] = useState(choice?.kind === "accept" ? choice.weight_kg : sug);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const state: "open" | "accepted" | "declined" = choice ? (choice.kind === "decline" ? "declined" : "accepted") : "open";
+  const clamp = (n: number) => (r.plan ? Math.min(r.plan.rep_max, Math.max(r.plan.rep_min, n)) : n);
+  const run = async (fn: () => Promise<void>) => { setBusy(true); setErr(null); try { await fn(); } catch (e) { setErr(e instanceof Error ? e.message : "Couldn't save."); } finally { setBusy(false); } };
+  const accept = () => run(async () => {
+    if (kg === sug) await saveChoice({ exercise_id: r.id, workout_id: w.id, weight_kg: sug, reps: r.next.reps, kind: "accept", suggested: null });
+    else await saveChoice({ exercise_id: r.id, workout_id: w.id, weight_kg: kg, reps: r.next.reps, kind: "accept", suggested: `${fmtKg(sug)} kg` });
+  });
+  const decline = () => run(() => saveChoice({ exercise_id: r.id, workout_id: w.id, weight_kg: r.top, reps: r.topReps.map(clamp), kind: "decline", suggested: `${fmtKg(sug)} kg` }));
+  const undo = () => run(() => clearChoice(r.id));
+  const nextTxt = (kgv: number, reps: number[]) => `${fmtKg(kgv)} kg × ${reps.join(", ")}`;
+  return (
+    <div className="nr-row">
+      <div className="nr-top">
+        <strong>{r.name}</strong>
+        <span className={`coach-chip tone-${STATUS_TONE[r.next.status]}`}>{STATUS_LABEL[r.next.status]}</span>
+      </div>
+      <p className="small muted nr-line">Today {fmtKg(r.top)} kg × {r.topReps.join(", ")} → coach: <b>{r.next.headline}</b></p>
+      {state === "open" ? (
+        <>
+          <div className="nr-acts">
+            <div className="nr-nudge" role="group" aria-label="Next session's weight">
+              <button className="btn ghost" disabled={busy || kg - r.inc <= 0} onClick={() => setKg(Math.round((kg - r.inc) * 100) / 100)} aria-label="One jump lighter">−</button>
+              <b className="num">{fmtKg(kg)}</b>
+              <button className="btn ghost" disabled={busy} onClick={() => setKg(Math.round((kg + r.inc) * 100) / 100)} aria-label="One jump heavier">+</button>
+            </div>
+            {r.top !== sug ? <button className="btn ghost" disabled={busy} onClick={decline}>Repeat {fmtKg(r.top)}</button> : <span className="small muted">− for a jump lighter</span>}
+            <button className="btn primary" disabled={busy} onClick={accept}>{kg === sug ? "Accept" : `Use ${fmtKg(kg)}`}</button>
+          </div>
+        </>
+      ) : (
+        <p className="small nr-done">
+          <span className="bk-ok">✓</span> Next session: <b>{state === "declined" ? nextTxt(choice!.weight_kg, choice!.reps) : nextTxt(choice!.weight_kg, choice!.reps)}</b>{state === "declined" ? " (repeat)" : choice!.suggested ? " (your nudge)" : ""}
+          <button className="link small" disabled={busy} onClick={undo} style={{ marginLeft: 8 }}>Change</button>
+        </p>
+      )}
+      {err && <p className="small error">{err}</p>}
+    </div>
   );
 }

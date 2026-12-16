@@ -2185,3 +2185,16 @@ body.kb-open .live-bar:not(.desk) { display: none; }
 .bk-pc .c small { display: block; color: var(--muted); font-weight: 500; font-size: 0.68rem; }
 .bk-tbl td, .bk-tbl th { white-space: nowrap; }
 .bk-tbl { font-size: 0.8rem; }
+
+/* End-of-workout review: next session's changes to accept, nudge or decline */
+.nr-list { display: grid; padding-top: 4px; padding-bottom: 4px; }
+.nr-row { display: grid; gap: 6px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.nr-row:last-child { border-bottom: 0; }
+.nr-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.nr-line { margin: 0; }
+.nr-acts { display: grid; grid-template-columns: auto 1fr 1fr; gap: 8px; align-items: center; }
+.nr-acts .btn { min-height: 44px; padding-left: 8px; padding-right: 8px; }
+.nr-nudge { display: grid; grid-template-columns: 40px auto 40px; align-items: center; gap: 4px; text-align: center; }
+.nr-nudge .btn { min-height: 40px; padding: 0; }
+.nr-nudge b { font-family: var(--display); font-size: 1.15rem; min-width: 44px; }
+.nr-done { margin: 0; }

@@ -32,13 +32,14 @@ import { DELOAD, deloadToday, isDeloadAt } from "./deload";
 import { illnessLightToday, isIllWorkout, todayMode } from "./illness";
 import { comebackStepAt, isComebackWorkout } from "./comeback";
 import { blockWeekAt, expectedRpe, mainLift, pctLoad, pctWeek } from "./blocks";
+import { choiceFor } from "./coachChoices";
 
 /** Workouts outside deload weeks (deload sessions don't count towards progression or stalls). */
 export const outsideDeloads = (ws: Workout[]) => ws.filter((w) => !isDeloadAt(w.started_at) && !isIllWorkout(w) && !isComebackWorkout(w)); // and sessions while unwell, or the easy one back
 
 const DAY = 86400000;
 
-export type CoachStatus = "new" | "build_reps" | "add_weight" | "add_set" | "consolidate" | "reset" | "protect" | "recover" | "deload" | "easy" | "readiness_hold" | "comeback" | "block";
+export type CoachStatus = "new" | "build_reps" | "add_weight" | "add_set" | "consolidate" | "reset" | "protect" | "recover" | "deload" | "easy" | "readiness_hold" | "comeback" | "block" | "retry" | "choice";
 
 export const STATUS_LABEL: Record<CoachStatus, string> = {
   new: "Starting point",
@@ -54,11 +55,13 @@ export const STATUS_LABEL: Record<CoachStatus, string> = {
   easy: "Easy session",
   comeback: "Easing back in",
   block: "Block plan",
+  retry: "Try again",
+  choice: "Your call",
 };
 // Tone for the status chip
 export const STATUS_TONE: Record<CoachStatus, "good" | "neutral" | "warn" | "bad"> = {
   new: "neutral", build_reps: "good", add_weight: "good", add_set: "neutral", consolidate: "neutral", reset: "warn",
-  protect: "bad", recover: "warn", deload: "warn", easy: "warn", readiness_hold: "warn", comeback: "warn", block: "good",
+  protect: "bad", recover: "warn", deload: "warn", easy: "warn", readiness_hold: "warn", comeback: "warn", block: "good", retry: "warn", choice: "neutral",
 };
 
 export type Progression = "rep_range" | "fixed";
@@ -129,6 +132,8 @@ export interface CoachOpts {
   excludeId?: string;
   phase?: Phase | null; // nutrition phase from the latest readiness scan
   lowRun?: number; // scans under 60 in the last 7 days (4+ = a low-readiness run)
+  /** Work out the coach's own suggestion, ignoring any choice from the end-of-workout review */
+  ignoreChoice?: boolean;
 }
 
 const LOWER = new Set(["quads", "hamstrings", "glutes"]);
@@ -354,7 +359,8 @@ export function coachExercise(
   const sameRange = !lastTe || (lastTe.rep_min === plan.rep_min && lastTe.rep_max === plan.rep_max);
   // Reps well above the range (e.g. after the range was edited from 8–10 down to 4–6) mean the weight is now too
   // light for it: start again from estimated 1RM rather than nudging up one jump
-  const comparable = last && sameRange && last.topReps.every((r) => r >= plan.rep_min - 2 && r <= plan.rep_max + 1);
+  // A big miss in the same template's range (5 reps against 8) is still judged as a miss, not a fresh start
+  const comparable = last && sameRange && last.topReps.every((r) => (lastTe ? true : r >= plan.rep_min - 2) && r <= plan.rep_max + 1);
   const recentE1rm = trainingE1rm(exerciseId, workouts, before, formula, excludeId);
 
   if (deload) {
@@ -416,7 +422,32 @@ export function coachExercise(
     const backwards = hist.slipping || twoDrops;
     const stuckHard = hist.stalled >= 2 && highRpe;
 
-    if (preserveMode && phase === "surplus" && !backwards && (stuckHard || missed >= 2)) {
+    // Missed sessions in a row at this weight (2+ sets under the range), newest first
+    let missStreak = 0;
+    for (const x of hist.sessions) {
+      if (x.top !== last.top || x.topReps.filter((r) => r < plan.rep_min).length < 2) break;
+      missStreak++;
+    }
+    const repsTxt = last.topReps.join(", ");
+
+    if (missed >= 2 && missStreak === 1 && !hist.slipping) {
+      // First miss at this weight: one bad session isn't lost strength, so try the same weight again
+      status = "retry";
+      weight = last.top;
+      reps = Array(sets).fill(plan.rep_min);
+      if (target != null) rpe = Math.min(rpe ?? target, target);
+      why = `Reps fell below ${plan.rep_min} on ${missed} sets last time (${repsTxt}). One off day isn't lost strength, so try ${fmtKg(weight)} kg for ${plan.rep_min} again${lowRun ? " (readiness has been low this week, which would explain it)" : ""}. If it misses again, the coach will take weight off.`;
+    } else if (missed >= 2 && missStreak >= 2) {
+      // Missed again at the same weight: take weight off and rebuild (5% and a set fewer after three)
+      status = "reset";
+      const oneDown = last.top - inc;
+      const five = dropBy(last.top, 0.05, inc);
+      weight = missStreak >= 3 && five != null ? five : oneDown > 0 && oneDown / last.top >= 0.85 ? oneDown : last.top;
+      if (missStreak >= 3) sets = Math.max(Math.min(sets, 2), sets - 1);
+      reps = Array(sets).fill(plan.rep_min);
+      if (target != null) rpe = Math.min(rpe ?? target, target);
+      why = `Reps have fallen below ${plan.rep_min} at ${fmtKg(last.top)} kg ${missStreak} sessions running (last time ${repsTxt}). Drop to ${fmtKg(weight)} kg so every set lands back in the ${plan.rep_min}–${plan.rep_max} range${missStreak >= 3 ? ", with one fewer set to clear fatigue" : ""}, and build back up from there.${missStreak >= 3 ? " If it keeps sliding, take a deload week." : ""}`;
+    } else if (preserveMode && phase === "surplus" && !backwards && (stuckHard || missed >= 2)) {
       // In a surplus you can recover from more work, so a stall is answered with volume, not a hold
       status = "add_set";
       const oneDown = last.top - inc;
@@ -608,6 +639,19 @@ export function coachExercise(
     why = `${bw!.block.name}, week ${bw!.index + 1}: ${sets} × ${pw.reps} at ${pw.pct}% of your ${fmtKg(bLift.tm_kg)} kg training max${exp != null ? `, which should feel about RPE ${exp}` : ""}. The percentage climbs each week; stop a rep or two short of failure.`;
   } else if (blockNote && bw!.rpe != null) {
     why += ` Block week ${bw!.index + 1} of ${bw!.block.weeks}: target RPE ${bw!.rpe}${bw!.extraSet && bLift ? ", plus one set" : ""}.`;
+  }
+
+  // Your call from the end-of-workout review (used once: only while that workout is still the latest with this lift)
+  const choice = opts.ignoreChoice ? null : choiceFor(exerciseId);
+  if (choice && all.sessions[0]?.workoutId === choice.workout_id && status !== "deload" && status !== "easy" && status !== "recover" && status !== "comeback") {
+    const coachSaid = weight != null ? `${fmtKg(weight)} kg` : null;
+    status = "choice";
+    weight = choice.weight_kg;
+    weights = undefined;
+    reps = fit(choice.reps, sets, Math.min(...choice.reps));
+    why = choice.kind === "decline"
+      ? `You chose to repeat ${fmtKg(weight)} kg at the end of last workout${choice.suggested ? ` (the coach suggested ${choice.suggested})` : coachSaid ? ` (the coach suggested ${coachSaid})` : ""}. Aim for ${reps.join(", ")} reps; the coach picks up again from how this goes.`
+      : `Your pick from the end of last workout: ${fmtKg(weight)} kg${choice.suggested ? ` (the coach suggested ${choice.suggested})` : ""}. Aim for ${reps.join(", ")} reps; the coach picks up again from how this goes.`;
   }
 
   // Readiness load scaling (never up); deload/recover/new/comeback already set their own loads
