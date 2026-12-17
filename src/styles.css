@@ -2443,3 +2443,4 @@ body.kb-open .live-bar:not(.desk) { display: none; }
 .side-item.active .side-switch { background: color-mix(in srgb, var(--panel) 40%, transparent); }
 .sidebar.collapsed .side-switch { display: none; }
 .side-sys { justify-self: start; margin: 0 0 4px 42px; font-size: 0.78rem; }
+.rm-lens button { min-height: 32px; padding: 5px 12px; }

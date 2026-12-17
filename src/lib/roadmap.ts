@@ -11,8 +11,10 @@ import { PHASE_RATE, type Phase } from "./readiness";
 import { addDays, fromYmd, todayYmd, type TrendPoint } from "./nutrition";
 import { rateBand, type NutritionPhase } from "./phases";
 
-export interface PhaseDraft { id: string; position: number; kind: Phase; weeks: number; rate_lo: number | null; rate_hi: number | null; note: string | null }
-export interface DraftInput { kind: Phase; weeks: number; rate_lo: number | null; rate_hi: number | null; note?: string | null }
+/** A planned phase. Phases run back to back: each starts the day after the one before ends (the first, the day
+ *  after the current phase's planned end), and lasts `days`. */
+export interface PhaseDraft { id: string; position: number; kind: Phase; days: number; rate_lo: number | null; rate_hi: number | null; note: string | null }
+export interface DraftInput { kind: Phase; days: number; rate_lo: number | null; rate_hi: number | null; note?: string | null }
 
 let drafts: PhaseDraft[] = [];
 const subs = new Set<() => void>();
@@ -20,9 +22,9 @@ const emit = () => subs.forEach((f) => f());
 const num = (v: unknown) => (v == null ? null : Number(v));
 
 export async function loadDrafts(): Promise<void> {
-  const { data, error } = await supabase.from("phase_drafts").select("id, position, kind, weeks, rate_lo, rate_hi, note").order("position").order("created_at");
+  const { data, error } = await supabase.from("phase_drafts").select("id, position, kind, days, weeks, rate_lo, rate_hi, note").order("position").order("created_at");
   if (error) throw error;
-  drafts = (data ?? []).map((r) => ({ ...r, weeks: Number(r.weeks), position: Number(r.position), rate_lo: num(r.rate_lo), rate_hi: num(r.rate_hi) })) as PhaseDraft[];
+  drafts = (data ?? []).map((r) => ({ id: r.id, kind: r.kind, note: r.note, days: Number(r.days ?? Number(r.weeks ?? 1) * 7), position: Number(r.position), rate_lo: num(r.rate_lo), rate_hi: num(r.rate_hi) })) as PhaseDraft[];
   emit();
 }
 export function useDrafts(): PhaseDraft[] {
@@ -36,16 +38,22 @@ export function useDrafts(): PhaseDraft[] {
   return drafts;
 }
 
+const row = (x: Partial<DraftInput>) => (x.days != null ? { ...x, weeks: Math.max(1, Math.min(52, Math.round(x.days / 7))) } : x);
 export async function saveDraft(x: DraftInput, id?: string): Promise<void> {
   if (id) {
-    const { error } = await supabase.from("phase_drafts").update(x).eq("id", id);
+    const { error } = await supabase.from("phase_drafts").update(row(x)).eq("id", id);
     if (error) throw error;
   } else {
     const position = drafts.length ? Math.max(...drafts.map((d) => d.position)) + 1 : 0;
-    const { error } = await supabase.from("phase_drafts").insert({ ...x, position });
+    const { error } = await supabase.from("phase_drafts").insert({ ...row(x), position });
     if (error) throw error;
   }
   await loadDrafts();
+}
+/** Change a planned phase's length only (used when the next phase's start date moves). */
+export async function setDraftDays(id: string, days: number): Promise<void> {
+  const { error } = await supabase.from("phase_drafts").update(row({ days })).eq("id", id);
+  if (error) throw error;
 }
 export async function deleteDraft(id: string): Promise<void> {
   const { error } = await supabase.from("phase_drafts").delete().eq("id", id);
@@ -98,13 +106,13 @@ export function buildRoadmap(cur: NutritionPhase | null, list: PhaseDraft[], tre
   const w0 = last.trend;
   const parts: { kind: Phase; start: string; end: string; draft: PhaseDraft | null; band: { lo: number; hi: number } }[] = [];
   let next = addDays(today, 1);
-  const openEnded = !!cur && !cur.planned_end && !cur.ended_on;
-  if (cur && cur.planned_end && cur.planned_end > today) {
+  const openEnded = !!cur && !cur.ended_on && (!cur.planned_end || cur.planned_end < today);
+  if (cur && !cur.ended_on && cur.planned_end && cur.planned_end > today) {
     parts.push({ kind: cur.kind, start: next, end: cur.planned_end, draft: null, band: rateBand(cur) });
     next = addDays(cur.planned_end, 1);
   }
   for (const d of list) {
-    const end = addDays(next, d.weeks * 7 - 1);
+    const end = addDays(next, d.days - 1);
     parts.push({ kind: d.kind, start: next, end, draft: d, band: draftBand(d) });
     next = addDays(end, 1);
   }
@@ -137,3 +145,14 @@ export function buildRoadmap(cur: NutritionPhase | null, list: PhaseDraft[], tre
   // Goal reached before today's projection even starts? Not projected.
   return { from: { day: today, kg: w0 }, segments, points, openEnded, goalDay };
 }
+
+/** Where the plan starts: the day after the current phase's planned end, or tomorrow. */
+export function planStart(cur: NutritionPhase | null, today = todayYmd()): string {
+  return cur && !cur.ended_on && cur.planned_end && cur.planned_end > today ? addDays(cur.planned_end, 1) : addDays(today, 1);
+}
+/** Start and end dates of each planned phase, in order. */
+export function draftDates(cur: NutritionPhase | null, list: PhaseDraft[], today = todayYmd()) {
+  let next = planStart(cur, today);
+  return list.map((d) => { const start = next; const end = addDays(start, d.days - 1); next = addDays(end, 1); return { draft: d, start, end }; });
+}
+export const daysBetweenIncl = (a: string, b: string) => days(a, b) + 1;
