@@ -353,20 +353,10 @@ export default function WeightView({ nutri, checkins, setNutri, onClose, embedde
     const w = nutri.weights.find((x) => x.measured_on === d);
     setVal(w ? String(w.weight_kg) : "");
   };
+  const wideLayout = useDesktop();
   const changes = [3, 7, 14, 30, 90].map((d) => ({ d, v: last && trendAt(d) != null ? last.trend - trendAt(d)! : null }));
 
-  return (
-    <>
-      {!embedded && (
-        <div className="editor-bar">
-          <div>
-            <h1>Weight</h1>
-            <p className="muted small">The light line is your scale weight; the strong line is your trend.</p>
-          </div>
-          {onClose && <button className="btn ghost" onClick={onClose}>Done</button>}
-        </div>
-      )}
-
+  const weighInEl = (<>
       <section id="weigh-in" className="panel weigh-row">
         <form className="weigh-form" onSubmit={(e) => { e.preventDefault(); if (v != null) act(() => saveWeight(day, Math.round(v * 10) / 10)); }}>
           <div className="field"><span>Day</span><DateField value={day} max={today} onChange={pickDay} label="Day" /></div>
@@ -375,10 +365,12 @@ export default function WeightView({ nutri, checkins, setNutri, onClose, embedde
         </form>
         {error && <p className="error">{error}</p>}
       </section>
-
+    </>);
+  const phaseEl = (<>
       {phase && <PhaseCard p={phase} pts={pts} onOpen={onPhase} />}
       <BurnLine nutri={nutri} totals={totals} onOpen={onBurn} />
-
+    </>);
+  const chartEl = (<>
       {pts.length > 1 ? (
         <section className="panel section wpanel">
           <div className="w-head">
@@ -397,7 +389,8 @@ export default function WeightView({ nutri, checkins, setNutri, onClose, embedde
       ) : (
         <div className="empty section"><p>Log a few mornings and your trend appears here.</p></div>
       )}
-
+    </>);
+  const changesEl = (<>
       {last && (
         <div className="cols section">
           <div className="col">
@@ -421,9 +414,11 @@ export default function WeightView({ nutri, checkins, setNutri, onClose, embedde
           </div>
         </div>
       )}
-
+    </>);
+  const bodyFatEl = (<>
       <BodyFatSection nutri={nutri} setNutri={setNutri} weightPts={pts} />
-
+    </>);
+  const listEl = (<>
       {nutri.weights.length > 0 && (
         <section className="section">
           <h2 style={{ marginBottom: 8 }}>Weigh-ins</h2>
@@ -444,6 +439,26 @@ export default function WeightView({ nutri, checkins, setNutri, onClose, embedde
           {!all && nutri.weights.length > 3 && <button className="link small" style={{ marginTop: 8 }} onClick={() => setAll(true)}>See all {nutri.weights.length}</button>}
         </section>
       )}
+    </>);
+
+  return (
+    <>
+      {!embedded && (
+        <div className="editor-bar">
+          <div>
+            <h1>Weight</h1>
+            <p className="muted small">The light line is your scale weight; the strong line is your trend.</p>
+          </div>
+          {onClose && <button className="btn ghost" onClick={onClose}>Done</button>}
+        </div>
+      )}
+
+      {wideLayout ? (
+        <div className="dw">
+          <div className="dw-l">{chartEl}{changesEl}{listEl}</div>
+          <aside className="dw-r">{weighInEl}{phaseEl}{bodyFatEl}</aside>
+        </div>
+      ) : <>{weighInEl}{phaseEl}{chartEl}{changesEl}{bodyFatEl}{listEl}</>}
       <p className="muted small" style={{ marginTop: 10 }}>Readiness scans with a weight add it here too. Tap a weigh-in to change it.</p>
     </>
   );

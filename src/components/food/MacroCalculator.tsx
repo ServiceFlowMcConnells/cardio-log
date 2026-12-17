@@ -95,6 +95,7 @@ export default function MacroCalculator({ nutri, activity, onClose }: { nutri: N
     <>
       <Head onClose={onClose} />
       <div className="mc">
+        <div className="mc-col">
         <section className="panel">
           <div className="mc-k"><h2>Phase</h2><span className="small muted">what you're planning</span></div>
           <div className="seg" role="radiogroup" aria-label="Phase">
@@ -155,9 +156,12 @@ export default function MacroCalculator({ nutri, activity, onClose }: { nutri: N
           )}
         </section>
 
+        </div>
+        <div className="mc-col">
         {kcal != null && <Macros kcal={kcal} kg={kg} pgk={pgk} setPgk={setPgk} fgk={fgk} setFgk={setFgk} cur={cur} lbm={bfOk ? { kg: kg * (1 - bfOk.body_fat_pct / 100), pct: bfOk.body_fat_pct, on: bfOk.measured_on } : null} high={high} setHigh={setHigh} highAdd={highAdd} setHighAdd={setHighAdd} cutting={kind === "deficit"} />}
 
         <p className="mc-src">Based on Helms, Aragon &amp; Fitschen 2014 (protein 2.3–3.1 g/kg of lean mass, fat 15–30% of calories and losing 0.5–1% a week when cutting) and Whittaker &amp; Wu 2021 (low-fat diets and testosterone). A guide for talking to your coach, not a prescription. Nothing here changes your targets.</p>
+        </div>
       </div>
     </>
   );

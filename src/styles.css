@@ -2365,3 +2365,39 @@ body.kb-open .live-bar:not(.desk) { display: none; }
 .app.desk .eb-head .k { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; }
 .app.desk .eb-seg { justify-self: start; }
 .app.desk .eb-seg button { padding: 0 16px; }
+
+/* ---------- Desktop page layouts ---------- */
+.dw { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+.dw-l, .dw-r { display: grid; gap: 14px; min-width: 0; align-content: start; }
+.dw-l > *, .dw-r > *, .dw-l > .section, .dw-r > .section { margin-top: 0 !important; }
+
+.dw-r .weigh-form { grid-template-columns: 1fr 1fr; align-items: end; }
+.dw-r .weigh-form .btn { grid-column: 1 / -1; }
+.dw-r .ph-card { gap: 10px; }
+.dw-r .eb-wline { margin-top: 0; }
+.dw .cols { gap: 14px; }
+.mc-col { display: contents; }
+.app.desk .mc { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.app.desk .mc-col { display: grid; gap: 12px; align-content: start; }
+.ph-desk { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.ph-desk-col { display: grid; gap: 14px; min-width: 0; align-content: start; }
+.ph-desk-col > *, .ph-desk-col > .section { margin-top: 0 !important; }
+.app.desk .desk-narrow { max-width: 880px; margin: 0 auto; width: 100%; }
+/* Strength report and recovery tiles: flat table-like strips on desktop */
+.app.desk .sr-stats, .app.desk .sr-context { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.app.desk .sr-tile, .app.desk .sr-ctx { background: none; border-radius: 0; border-left: 1px solid var(--line); padding: 8px 12px; }
+.app.desk .sr-stats > :first-child, .app.desk .sr-context > :first-child { border-left: 0; }
+.app.desk .sr-tile strong, .app.desk .sr-ctx strong { font-size: 1.2rem; }
+.app.desk .sr-lifts { gap: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.app.desk .sr-group + .sr-group { border-top: 1px solid var(--line); }
+.app.desk .sr-lift { background: none; border-radius: 0; padding: 8px 12px; border-left-width: 3px; }
+.app.desk .sr-lift:hover { background: var(--ground); }
+.app.desk .sr-headline { border-radius: 8px; }
+.app.desk .act-sleep { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.app.desk .act-sleep > div { background: none; border-radius: 0; border-left: 1px solid var(--line); padding: 8px 10px; }
+.app.desk .act-sleep > div:first-child { border-left: 0; }
+.app.desk .act-sleep strong { font-size: 1.05rem; white-space: nowrap; }
+.app.desk .sr-context { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.app.desk .sr-context > * { border-top: 1px solid var(--line); }
+.app.desk .sr-context > :nth-child(-n+3) { border-top: 0; }
+.app.desk .sr-context > :nth-child(3n+1) { border-left: 0; }

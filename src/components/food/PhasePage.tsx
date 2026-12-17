@@ -7,6 +7,7 @@ import {
 } from "../../lib/phases";
 import { MacroInputs, fmtKcal, formKcal, macroForm, num } from "./bits";
 import { DateField } from "./Pickers";
+import { useDesktop } from "../../lib/desktop";
 import { RoadmapSection, type StartFrom } from "./Roadmap";
 import { deleteDraft, draftBand } from "../../lib/roadmap";
 
@@ -53,9 +54,10 @@ export default function PhasePage({ nutri, setNutri, onClose, onMacros }: {
   const [form, setForm] = useState<{ edit: NutritionPhase | null; from?: StartFrom } | null>(null);
   const points = useMemo(() => trendWeights(nutri.weights), [nutri.weights]);
   const cur = currentPhase();
+  const desktop = useDesktop();
   const past = [...phases].filter((p) => p !== cur).reverse();
 
-  if (form) return <PhaseForm nutri={nutri} setNutri={setNutri} edit={form.edit} from={form.from} onDone={() => setForm(null)} />;
+  if (form) return <div className="desk-narrow"><PhaseForm nutri={nutri} setNutri={setNutri} edit={form.edit} from={form.from} onDone={() => setForm(null)} /></div>;
 
   return (
     <>
@@ -67,6 +69,9 @@ export default function PhasePage({ nutri, setNutri, onClose, onMacros }: {
         <button className="btn ghost" onClick={onClose}>Done</button>
       </div>
 
+      {desktop ? (
+        <div className="ph-desk">
+          <div className="ph-desk-col">
       {cur ? <CurrentPhase p={cur} nutri={nutri} points={points} phases={phases} onMacros={onMacros} onEdit={() => setForm({ edit: cur })} /> : (
         <section className="panel">
           <p><strong>No phase running.</strong></p>
@@ -77,8 +82,6 @@ export default function PhasePage({ nutri, setNutri, onClose, onMacros }: {
       <div className="save-bar ph-start">
         <button className="btn primary block" onClick={() => setForm({ edit: null })}>Start a new phase</button>
       </div>
-
-      <RoadmapSection cur={cur} trend={points} onEditCurrent={() => cur && setForm({ edit: cur })} onStart={(from) => setForm({ edit: null, from })} />
 
       {past.length > 0 && (
         <section className="section">
@@ -107,6 +110,55 @@ export default function PhasePage({ nutri, setNutri, onClose, onMacros }: {
           </div>
           <p className="small muted" style={{ marginTop: 6 }}>Weights are trend weights. Tap a phase to edit it.</p>
         </section>
+      )}
+          </div>
+          <div className="ph-desk-col">
+      <RoadmapSection cur={cur} trend={points} onEditCurrent={() => cur && setForm({ edit: cur })} onStart={(from) => setForm({ edit: null, from })} />
+          </div>
+        </div>
+      ) : (
+        <>
+      {cur ? <CurrentPhase p={cur} nutri={nutri} points={points} phases={phases} onMacros={onMacros} onEdit={() => setForm({ edit: cur })} /> : (
+        <section className="panel">
+          <p><strong>No phase running.</strong></p>
+          <p className="small muted">Set whether you're in a deficit, at maintenance or in a surplus, with your coach's macros and an optional goal weight. The coach and your readiness scans use it.</p>
+        </section>
+      )}
+
+      <div className="save-bar ph-start">
+        <button className="btn primary block" onClick={() => setForm({ edit: null })}>Start a new phase</button>
+      </div>
+
+      <RoadmapSection cur={cur} trend={points} onEditCurrent={() => cur && setForm({ edit: cur })} onStart={(from) => setForm({ edit: null, from })} />
+      {past.length > 0 && (
+        <section className="section">
+          <h2 style={{ marginBottom: 8 }}>{cur ? "Past phases" : "Phases"}</h2>
+          <div className="panel list-panel">
+            {past.map((p) => {
+              const s = phaseStats(p, nutri, points, phases);
+              const upcoming = p.started_on > todayYmd();
+              return (
+                <button key={p.id} className="list-row ph-past" onClick={() => setForm({ edit: p })}>
+                  <span>
+                    <strong><i className={`ph-dot ${p.kind}`} />{PHASE_LABEL[p.kind]}{upcoming ? " · upcoming" : ""}</strong>
+                    <span className="small muted" style={{ display: "block" }}>
+                      {dShort(p.started_on)} – {s.end ? dLong(s.end) : "open"} · {s.weeks} week{s.weeks === 1 ? "" : "s"}{s.avgKcal != null ? ` · ${fmtKcal(s.avgKcal)} kcal logged` : ""}
+                    </span>
+                  </span>
+                  {s.change != null && !upcoming && (
+                    <span className="ph-row-r">
+                      <strong>{signed(s.change)} kg</strong>
+                      <span className="small muted" style={{ display: "block" }}>{kg(s.start!)} → {kg(s.now!)}{p.goal_weight_kg != null ? ` · goal ${kg(p.goal_weight_kg)}` : ""}</span>
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          <p className="small muted" style={{ marginTop: 6 }}>Weights are trend weights. Tap a phase to edit it.</p>
+        </section>
+      )}
+        </>
       )}
     </>
   );

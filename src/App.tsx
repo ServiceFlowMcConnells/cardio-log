@@ -624,7 +624,7 @@ export default function App() {
     ];
     deskKeys.current = { f: logFoodDesk, c: () => go({ k: "cardio", session: null }), w: () => setWeighIn(true) };
     // Editors and forms read best at a comfortable width; overview pages use the full width
-    const narrow = ["cardio", "template", "program", "settings", "readiness", "workout", "food-edit", "recipe", "targets", "phase", "block-edit", "block-lift", "block-analysis", "block"].includes(view.k);
+    const narrow = ["cardio", "template", "program", "settings", "readiness", "workout", "food-edit", "recipe", "targets", "block-edit", "block-lift", "block-analysis", "block"].includes(view.k);
     const SECTION = NAV_LABEL;
     const sub: string | null = (() => {
       switch (view.k) {
