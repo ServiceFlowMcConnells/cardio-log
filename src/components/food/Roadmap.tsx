@@ -87,7 +87,7 @@ function RoadChart({ road, trend, goal }: { road: Roadmap; trend: TrendPoint[]; 
   const lastP = road.points[road.points.length - 1];
   return (
     <svg className="rm-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Projected weight across your planned phases">
-      {road.segments.map((s) => (
+      {road.segments.map((s, i) => (
         <g key={i}>
           <rect x={x(addDays(s.start, -1))} y={padT} width={Math.max(1, x(s.end) - x(addDays(s.start, -1)))} height={H - padT - padB} className={`rm-band ${s.kind}`} />
           {x(s.end) - x(addDays(s.start, -1)) > 14 && <text x={x(addDays(s.start, -1)) + 3} y={padT - 5} className={`rm-k ${s.kind}`}>{PHASE_LABEL[s.kind][0]}</text>}
