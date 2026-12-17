@@ -23,6 +23,7 @@ export const ShortcutIcons = {
   meditation: sv(<><circle cx="12" cy="5" r="2" /><path d="M12 8.5v4.5M6.5 11l5.5 2 5.5-2M4 17c3-1 5-1.5 8-1.5s5 .5 8 1.5M7 20h10" /></>),
   adjust: sv(<><path d="M4 7h10M18 7h2M4 17h4M12 17h8" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></>),
   block: sv(<><rect x="3.5" y="13" width="4" height="7" rx="1" /><rect x="10" y="9" width="4" height="11" rx="1" /><rect x="16.5" y="5" width="4" height="15" rx="1" /></>),
+  macros: sv(<><rect x="5" y="3" width="14" height="18" rx="2.5" /><path d="M8.5 7h7M8.5 11.5h1M12 11.5h1M15.5 11.5h0M8.5 15h1M12 15h1M15.5 15v2.5" /></>),
   phase: sv(<><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="4.5" /><circle cx="12" cy="12" r="0.8" fill="currentColor" /></>),
   programs: sv(<path d="M4 6h16M4 12h16M4 18h10" />),
   plan: sv(<><rect x="3.5" y="5" width="17" height="15" rx="2" /><path d="M3.5 10h17M8 3v4M16 3v4" /></>),

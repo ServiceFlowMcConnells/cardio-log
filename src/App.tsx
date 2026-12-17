@@ -69,6 +69,7 @@ import { loadChoices, useChoices } from "./lib/coachChoices";
 import { allPhases, loadPhases, usePhases } from "./lib/phases";
 import WeightView from "./components/food/Weight";
 import NutritionTrends from "./components/food/NutritionTrends";
+import MacroCalculator from "./components/food/MacroCalculator";
 import DeskTrain from "./components/desk/DeskTrain";
 
 export type View =
@@ -88,6 +89,7 @@ export type View =
   | { k: "recipe"; recipe: Recipe | null; items?: { food_id: string; grams: number }[] }
   | { k: "targets" }
   | { k: "phase" }
+  | { k: "macro-calc" }
   | { k: "block" }
   | { k: "block-lift"; b: string; ex: string }
   | { k: "block-analysis"; b: string }
@@ -427,6 +429,8 @@ export default function App() {
     body = <BlockAnalysis data={data} blockId={view.b} onBack={() => back()} />;
   } else if (view.k === "block-edit") {
     body = <BlockForm data={data} blockId={view.b} onDone={() => back()} onSaved={(id) => { back(); if (!view.b) go({ k: "block-analysis", b: id }); }} />;
+  } else if (view.k === "macro-calc") {
+    body = <MacroCalculator nutri={data.nutrition} activity={data.activity} onClose={() => back()} />;
   } else if (view.k === "phase") {
     body = <PhasePage nutri={data.nutrition} setNutri={setNutri} onClose={() => back()} onMacros={() => go({ k: "targets" })} />;
   } else if (view.k === "targets") {
@@ -556,7 +560,7 @@ export default function App() {
     body = <Progress data={data} mode={desktop ? progMode : undefined} onChanged={refresh} onOpenWorkout={(w) => go({ k: "summary", workoutId: w.id })} onLog={() => home("train")} onOpenExercise={(id) => go({ k: "exercise", id })} onOpenCheckin={(c) => go({ k: "readiness", checkin: c, next: "home" })} onOpenFoodDay={(d) => { setFoodDay(d); home("food"); }} setNutri={setNutri} onPhotos={(add) => go({ k: "photos", add })} />;
   }
 
-  const FOOD_VIEWS = new Set<View["k"]>(["food-add", "food-edit", "recipe", "targets", "phase", "weight", "nutrition"]);
+  const FOOD_VIEWS = new Set<View["k"]>(["food-add", "food-edit", "recipe", "targets", "phase", "macro-calc", "weight", "nutrition"]);
   const activeTab: Tab = view.k === "tabs" ? (tab === "exercises" && !desktop ? "train" : tab) : FOOD_VIEWS.has(view.k) ? "food" : view.k === "exercise" && !desktop ? "train" : view.k === "cardio" || view.k === "workout" || view.k === "template" || view.k === "program" || view.k === "plan" || (view.k === "readiness" && view.next !== "home") ? "train" : view.k === "exercise" ? "exercises" : tab;
   const liveBar = (desk: boolean) => (
     <LiveBar desktop={desk} inWorkout={view.k === "workout"} inCardio={view.k === "cardio"}
@@ -593,6 +597,7 @@ export default function App() {
         case "recipe": return view.recipe ? "Edit recipe" : "New recipe";
         case "targets": return "Targets";
         case "phase": return "Phase";
+        case "macro-calc": return "Macro calculator";
         case "block": case "block-lift": case "block-analysis": case "block-edit": return "Training block";
         case "nutrition": return "Nutrition trends";
         case "weight": return "Weight";
@@ -663,6 +668,7 @@ export default function App() {
     { key: "adjust", label: "Adjust training", icon: ShortcutIcons.adjust, onClick: () => setAdjustOpen(true) },
     { key: "block", label: "Training block", icon: ShortcutIcons.block, onClick: () => { setTab("train"); go({ k: "block" }); } },
     { key: "phase", label: "Phase and goal", icon: ShortcutIcons.phase, onClick: () => { setTab("food"); go({ k: "phase" }); } },
+    { key: "macros", label: "Macro calculator", icon: ShortcutIcons.macros, onClick: () => { setTab("food"); go({ k: "macro-calc" }); } },
     { key: "train", label: "Programs and templates", icon: ShortcutIcons.programs, onClick: () => home("train") },
     ...(plannerOn ? [{ key: "plan", label: "Plan my week", icon: ShortcutIcons.plan, onClick: () => go({ k: "plan" }) }] : []),
     { key: "trends", label: "Nutrition trends", icon: ShortcutIcons.trends, onClick: () => { setTab("food"); go({ k: "nutrition" }); } },
