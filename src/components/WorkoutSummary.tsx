@@ -148,7 +148,7 @@ export default function WorkoutSummary({ workoutId, data, onDone, onEdit }: Prop
                 {e.prs.length > 0 && <p className="small" style={{ marginTop: 6 }}><span className="chip bench">PR</span> {e.prs.join(", ")}</p>}
                 {(() => {
                   const { before, next } = coachFor(e.exerciseId);
-                  const v = before && before.status !== "new" ? verdict(before, e.sets) : null;
+                  const v = before && before.status !== "new" && before.status !== "swap" ? verdict(before, e.sets) : null;
                   if (!v?.text && !next) return null;
                   return (
                     <div className="coach-verdict">

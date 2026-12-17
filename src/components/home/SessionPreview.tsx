@@ -71,7 +71,7 @@ export default function SessionPreview({ data, hero, onStart, onClose, onCreated
           const ex = exMap.get(te.exercise_id);
           const pr = coachExercise(ex, te.exercise_id,
             { sets: te.sets, rep_min: te.rep_min, rep_max: te.rep_max, target_rpe: te.target_rpe, progression: te.progression, on_stall: te.on_stall, increment_kg: te.increment_kg },
-            workouts, templates, nowIso, opts);
+            workouts, templates, nowIso, swapped ? { ...opts, swapFrom: { id: orig.exercise_id, exercise: exMap.get(orig.exercise_id) } } : opts);
           const delta = tw.sets[orig.exercise_id] ?? 0;
           const setDelta = (d: number) => update((c) => {
             const v = (c.sets[orig.exercise_id] ?? 0) + d;
@@ -86,7 +86,7 @@ export default function SessionPreview({ data, hero, onStart, onClose, onCreated
                 {swapped && <span className="small pv-swapped">Swapped from {exMap.get(orig.exercise_id)?.name ?? "the plan"}</span>}
                 <span className="pv-target">
                   {pr?.weight != null ? pr.headline : `${te.sets} × ${reps(te.rep_min, te.rep_max)}${te.target_rpe != null ? ` @ RPE ${te.target_rpe}` : ""}`}
-                  {pr && pr.status !== "build_reps" && pr.status !== "new" && <span className={`coach-chip tone-${STATUS_TONE[pr.status]}`} style={{ marginLeft: 6 }}>{STATUS_LABEL[pr.status]}</span>}
+                  {pr && pr.status !== "build_reps" && pr.status !== "new" && pr.status !== "swap" && <span className={`coach-chip tone-${STATUS_TONE[pr.status]}`} style={{ marginLeft: 6 }}>{STATUS_LABEL[pr.status]}</span>}
                 </span>
                 <span className="small muted">Reps {reps(te.rep_min, te.rep_max)} · RPE {te.target_rpe ?? "–"} · rest {rest(te.rest_sec)}</span>
               </div>

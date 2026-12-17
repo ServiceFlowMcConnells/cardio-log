@@ -82,6 +82,8 @@ export function muscleCredit(ex: Pick<Exercise, "name" | "muscle" | "secondary">
 export interface TemplateExercise {
   id?: string;
   exercise_id: string;
+  /** Set only on a day's tweaked copy: the planned exercise this one was swapped in for. Never saved. */
+  swapped_from?: string;
   position: number;
   sets: number;
   rep_min: number;

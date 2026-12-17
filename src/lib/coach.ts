@@ -39,10 +39,11 @@ export const outsideDeloads = (ws: Workout[]) => ws.filter((w) => !isDeloadAt(w.
 
 const DAY = 86400000;
 
-export type CoachStatus = "new" | "build_reps" | "add_weight" | "add_set" | "consolidate" | "reset" | "protect" | "recover" | "deload" | "easy" | "readiness_hold" | "comeback" | "block" | "retry" | "choice";
+export type CoachStatus = "new" | "build_reps" | "add_weight" | "add_set" | "consolidate" | "reset" | "protect" | "recover" | "deload" | "easy" | "readiness_hold" | "comeback" | "block" | "retry" | "choice" | "swap";
 
 export const STATUS_LABEL: Record<CoachStatus, string> = {
   new: "Starting point",
+  swap: "From swap",
   build_reps: "Build reps",
   add_weight: "Add weight",
   add_set: "Add a set",
@@ -61,7 +62,7 @@ export const STATUS_LABEL: Record<CoachStatus, string> = {
 // Tone for the status chip
 export const STATUS_TONE: Record<CoachStatus, "good" | "neutral" | "warn" | "bad"> = {
   new: "neutral", build_reps: "good", add_weight: "good", add_set: "neutral", consolidate: "neutral", reset: "warn",
-  protect: "bad", recover: "warn", deload: "warn", easy: "warn", readiness_hold: "warn", comeback: "warn", block: "good", retry: "warn", choice: "neutral",
+  protect: "bad", recover: "warn", deload: "warn", easy: "warn", readiness_hold: "warn", comeback: "warn", block: "good", retry: "warn", choice: "neutral", swap: "neutral",
 };
 
 export type Progression = "rep_range" | "fixed";
@@ -134,6 +135,31 @@ export interface CoachOpts {
   lowRun?: number; // scans under 60 in the last 7 days (4+ = a low-readiness run)
   /** Work out the coach's own suggestion, ignoring any choice from the end-of-workout review */
   ignoreChoice?: boolean;
+  /** Swapped in for this exercise (today only). With no history of its own, the start weight comes from this one's. */
+  swapFrom?: { id: string; exercise?: Exercise };
+}
+
+// ---------- Swap start weights ----------
+// Rough strength of each kind of implement against a barbell for the same movement (dumbbells and kettlebells per
+// hand). Common coaching rules of thumb: two dumbbells total about 80% of the barbell, a Smith machine about the
+// same as free bar, machines and cables vary so much they're read cautiously. Bodyweight can't be converted.
+const IMPLEMENT: Partial<Record<Exercise["equipment"], number>> = { barbell: 1, smith: 1, dumbbell: 0.4, kettlebell: 0.4, machine: 0.8, cable: 0.7, other: 0.8 };
+const incline = (n: string) => /incline/i.test(n);
+const singleArm = (n: string) => /single[- ]?(arm|leg)|one[- ]?(arm|leg)|unilateral|bulgarian|split squat|lunge/i.test(n);
+
+/** Multiplier from one exercise's estimated 1RM to another's, or null when they're too different to convert
+ *  (different main muscle, bodyweight, or one side vs both on a lower-body lift). Includes a 10% safety margin when
+ *  the implement or the angle changes. */
+export function swapRatio(from: Exercise, to: Exercise): number | null {
+  if (from.muscle !== to.muscle) return null;
+  const a = IMPLEMENT[from.equipment], b = IMPLEMENT[to.equipment];
+  if (a == null || b == null) return null;
+  if (singleArm(from.name) !== singleArm(to.name)) return null;
+  let r = b / a;
+  if (incline(to.name) && !incline(from.name)) r *= 0.85;
+  if (incline(from.name) && !incline(to.name)) r /= 0.85;
+  const same = from.equipment === to.equipment && incline(from.name) === incline(to.name);
+  return same ? r : r * 0.9;
 }
 
 const LOWER = new Set(["quads", "hamstrings", "glutes"]);
@@ -397,7 +423,18 @@ export function coachExercise(
     const l = seedE1rm && seedRpe ? loadFor(seedE1rm, plan.rep_min, seedRpe, formula) : null;
     weight = l ? roundTo(l, inc, "down") : last ? last.top : null;
     reps = Array(sets).fill(plan.rep_min);
-    why = weight
+    // Swapped in with no history of its own: carry the weight across from the lift it replaces
+    const sw = opts.swapFrom;
+    const fromE1rm = weight == null && sw?.exercise && exercise ? trainingE1rm(sw.id, workouts, before, formula, excludeId) : null;
+    const ratio = fromE1rm != null ? swapRatio(sw!.exercise!, exercise!) : null;
+    const swapRpe = target ?? 8;
+    const swapLoad = fromE1rm != null && ratio != null ? loadFor(fromE1rm * ratio, plan.rep_min, swapRpe, formula) : null;
+    if (swapLoad != null && swapLoad >= inc) {
+      weight = roundTo(swapLoad, inc, "down");
+      status = "swap";
+      const each = exercise!.equipment === "dumbbell" || exercise!.equipment === "kettlebell" ? " each" : "";
+      why = `Swapped in for ${sw!.exercise!.name}, with no recent history of its own. ${fmtKg(weight)} kg${each} should give about ${plan.rep_min} reps at RPE ${swapRpe}: about ${Math.round(ratio! * 100)}% of your ${sw!.exercise!.name} estimated 1RM (${fmtKg(Math.round(fromE1rm!))} kg), a cautious rule of thumb${exercise!.equipment === "machine" || exercise!.equipment === "cable" ? " (machines and cables vary a lot)" : ""}. Adjust after the first set if it's off.`;
+    } else why = weight
       ? `First session at ${rangeLabel(plan)}. ${fmtKg(weight)} kg should give ${plan.rep_min} reps${seedRpe ? ` at RPE ${seedRpe}` : ""}${seedE1rm ? `, from your estimated 1RM of ${fmtKg(Math.round(seedE1rm))} kg${otherRanges && near ? ` (your ${fmtKg(near.top)} kg × ${near.topReps.join(", ")} session)` : ""}` : ""}. Adjust the first set if it's off, and the coach tracks this range on its own from here.`
       : `Pick a weight you can lift for ${plan.rep_min}–${plan.rep_max} reps${target ? ` at about RPE ${target}` : ""}. The coach takes over from your first session.`;
   } else {
@@ -607,7 +644,7 @@ export function coachExercise(
     why = `Your last session was cut for readiness and there's no full session in the last 3 weeks, so this scales it back up to ${fmtKg(last.top)} kg. Match those reps here first; the weight goes up once you've owned it.`;
     bounce = "";
   }
-  if (bounce && status !== "deload" && status !== "easy" && status !== "recover" && status !== "new") why += bounce;
+  if (bounce && status !== "deload" && status !== "easy" && status !== "recover" && status !== "new" && status !== "swap") why += bounce;
 
   // Easing back in after a break: a share of your last pre-break working weight, planned sets, capped effort.
   // Comeback sessions are left out of the history above, so `last` is still your pre-break session.

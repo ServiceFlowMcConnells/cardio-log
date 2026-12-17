@@ -35,6 +35,7 @@ export function applyTweaks(t: Template, tw: Tweaks): Template {
     exercises: t.exercises.map((te) => ({
       ...te,
       exercise_id: tw.swaps[te.exercise_id] ?? te.exercise_id,
+      ...(tw.swaps[te.exercise_id] && tw.swaps[te.exercise_id] !== te.exercise_id ? { swapped_from: te.exercise_id } : {}),
       sets: Math.max(1, Math.min(10, te.sets + (tw.sets[te.exercise_id] ?? 0))),
     })),
   };

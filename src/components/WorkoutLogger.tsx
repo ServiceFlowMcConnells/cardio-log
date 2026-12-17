@@ -106,6 +106,7 @@ function fromTemplate(t: Template | null, checkin: Checkin | null, setsFor: (te:
       key: uid(),
       exercise_id: te.exercise_id,
       plan: planOf(te),
+      ...(te.swapped_from ? { swappedFrom: te.swapped_from } : {}),
       sets: timed ? [] : Array.from({ length: circuit ? circuit.rounds : setsFor(te) }, () => emptySet()),
     })),
     timer: timed ? newTimer(t?.bell_kg ?? null) : null,
@@ -241,7 +242,7 @@ export default function WorkoutLogger({ workout, template, data, onClose, onSave
   function prescribe(ex: LExercise, withAdj: Adjustment | null = adj): Prescription | null {
     const plan = ex.plan ? { sets: ex.plan.sets, rep_min: ex.plan.rep_min, rep_max: ex.plan.rep_max, target_rpe: ex.plan.target_rpe, progression: ex.plan.progression, on_stall: ex.plan.on_stall, increment_kg: ex.plan.increment_kg } : null;
     return coachExercise(exMap.get(ex.exercise_id), ex.exercise_id, plan, workouts, templates, draft.started_at,
-      { formula, inc, adj: withAdj, deload, excludeId: draft.id, phase: latestPhase(data.checkins), lowRun: lowReadinessCount(data.checkins) });
+      { formula, inc, adj: withAdj, deload, excludeId: draft.id, phase: latestPhase(data.checkins), lowRun: lowReadinessCount(data.checkins), swapFrom: ex.swappedFrom ? { id: ex.swappedFrom, exercise: exMap.get(ex.swappedFrom) } : undefined });
   }
 
   /** What to pre-fill: the coach's weight, per-set rep goals and RPE. */

@@ -7,6 +7,8 @@ import {
 } from "../../lib/phases";
 import { MacroInputs, fmtKcal, formKcal, macroForm, num } from "./bits";
 import { DateField } from "./Pickers";
+import { RoadmapSection, type StartFrom } from "./Roadmap";
+import { deleteDraft, draftBand } from "../../lib/roadmap";
 
 const KINDS: Phase[] = ["deficit", "maintenance", "surplus"];
 const ABOUT: Record<Phase, string> = {
@@ -48,12 +50,12 @@ export default function PhasePage({ nutri, setNutri, onClose, onMacros }: {
   nutri: NutritionData; setNutri: (f: (n: NutritionData) => NutritionData) => void; onClose: () => void; onMacros: () => void;
 }) {
   const phases = usePhases();
-  const [form, setForm] = useState<{ edit: NutritionPhase | null } | null>(null);
+  const [form, setForm] = useState<{ edit: NutritionPhase | null; from?: StartFrom } | null>(null);
   const points = useMemo(() => trendWeights(nutri.weights), [nutri.weights]);
   const cur = currentPhase();
   const past = [...phases].filter((p) => p !== cur).reverse();
 
-  if (form) return <PhaseForm nutri={nutri} setNutri={setNutri} edit={form.edit} onDone={() => setForm(null)} />;
+  if (form) return <PhaseForm nutri={nutri} setNutri={setNutri} edit={form.edit} from={form.from} onDone={() => setForm(null)} />;
 
   return (
     <>
@@ -75,6 +77,8 @@ export default function PhasePage({ nutri, setNutri, onClose, onMacros }: {
       <div className="save-bar ph-start">
         <button className="btn primary block" onClick={() => setForm({ edit: null })}>Start a new phase</button>
       </div>
+
+      <RoadmapSection cur={cur} trend={points} onEditCurrent={() => cur && setForm({ edit: cur })} onStart={(from) => setForm({ edit: null, from })} />
 
       {past.length > 0 && (
         <section className="section">
@@ -159,14 +163,14 @@ function CurrentPhase({ p, nutri, points, phases, onMacros, onEdit }: {
   );
 }
 
-function PhaseForm({ nutri, setNutri, edit, onDone }: { nutri: NutritionData; setNutri: (f: (n: NutritionData) => NutritionData) => void; edit: NutritionPhase | null; onDone: () => void }) {
+function PhaseForm({ nutri, setNutri, edit, from, onDone }: { nutri: NutritionData; setNutri: (f: (n: NutritionData) => NutritionData) => void; edit: NutritionPhase | null; from?: StartFrom; onDone: () => void }) {
   const today = todayYmd();
   const cur = currentPhase();
-  const [kind, setKind] = useState<Phase>(edit?.kind ?? (cur?.kind === "deficit" ? "maintenance" : "deficit"));
-  const [start, setStart] = useState(edit?.started_on ?? today);
-  const [end, setEnd] = useState<string | null>(edit?.planned_end ?? null);
+  const [kind, setKind] = useState<Phase>(edit?.kind ?? from?.draft.kind ?? (cur?.kind === "deficit" ? "maintenance" : "deficit"));
+  const [start, setStart] = useState(edit?.started_on ?? from?.start ?? today);
+  const [end, setEnd] = useState<string | null>(edit?.planned_end ?? from?.end ?? null);
   const [goal, setGoal] = useState(edit?.goal_weight_kg != null ? String(edit.goal_weight_kg) : "");
-  const rate0 = edit ? rateBand(edit) : PHASE_RATE[kind];
+  const rate0 = edit ? rateBand(edit) : from ? draftBand(from.draft) : PHASE_RATE[kind];
   const [lo, setLo] = useState(String(rate0.lo));
   const [hi, setHi] = useState(String(rate0.hi));
   const [v, setV] = useState(() => macroForm(targetFor(nutri.targets, today)));
@@ -197,7 +201,8 @@ function PhaseForm({ nutri, setNutri, edit, onDone }: { nutri: NutritionData; se
       await updatePhase(edit.id, { kind, started_on: start, planned_end: end, goal_weight_kg: g, ...rate });
     } else {
       await saveTarget({ effective_from: start, kcal: Math.round(k!), protein: pr == null ? null : Math.round(pr), carbs: c == null ? null : Math.round(c), fat: f == null ? null : Math.round(f) });
-      await startPhase({ kind, started_on: start, planned_end: end, goal_weight_kg: g, ...rate });
+      await startPhase({ kind, started_on: start, planned_end: end, goal_weight_kg: g, ...rate, ...(from?.draft.note ? { note: from.draft.note } : {}) });
+      if (from) await deleteDraft(from.draft.id).catch(() => { /* the phase is saved; a leftover draft can be removed by hand */ });
       const fresh = await loadNutrition();
       setNutri(() => fresh);
     }
