@@ -246,7 +246,7 @@ export default function Progress({ data, onLog, onOpenExercise, onOpenCheckin, o
     <>
       {mode === "nutrition" && <div id="chart-nutrition"><NutritionTrends nutri={data.nutrition} onOpenDay={onOpenFoodDay} /></div>}
       {mode === "weight" && <PhotosCard onOpen={() => onPhotos()} onAdd={() => onPhotos(true)} />}
-      {mode === "weight" && <div id="chart-weight"><WeightView nutri={data.nutrition} checkins={data.checkins} setNutri={setNutri} embedded /></div>}
+      {mode === "weight" && <div id="chart-weight"><WeightView nutri={data.nutrition} checkins={data.checkins} setNutri={setNutri} embedded onBurn={modeProp ? undefined : () => { pick("nutrition"); window.setTimeout(() => document.getElementById("energy")?.scrollIntoView({ behavior: "smooth", block: "start" }), 200); }} /></div>}
       {mode === "strength" && desktop && <StrengthProgress data={data} onLog={onLog} onOpenExercise={onOpenExercise} onChanged={onChanged} onOpenWorkout={onOpenWorkout} />}
       <div className="progress-body">
       {mode === "cardio" && <CardioProgress sessions={data.sessions} settings={data.settings} onLog={onLog} />}

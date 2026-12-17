@@ -3,7 +3,7 @@ import { rangeBounds, useDeskRange } from "../../lib/deskRange";
 import type { Checkin } from "../../lib/readiness";
 import { PHASE_LABEL, PHASE_RATE, latestPhase } from "../../lib/readiness";
 import type { NutritionData, TrendPoint } from "../../lib/nutrition";
-import { addDays, bodyFatSeries, deleteBodyFat, deleteWeight, fromYmd, loadNutrition, saveBodyFat, saveWeight, todayYmd, trendWeights, weeklyRate } from "../../lib/nutrition";
+import { addDays, bodyFatSeries, dayTotals, deleteBodyFat, deleteWeight, fromYmd, loadNutrition, saveBodyFat, saveWeight, todayYmd, trendWeights, weeklyRate } from "../../lib/nutrition";
 import { startOfWeek } from "../../lib/dates";
 import { useDesktop } from "../../lib/desktop";
 import type { Pinch } from "../../lib/chartGestures";
@@ -11,6 +11,7 @@ import { daysApart, pinchWindow, useChartGestures } from "../../lib/chartGesture
 import { num } from "./bits";
 import { bandShort, bandText, currentPhase, endOf, phaseWeek, projectGoal, rateBand, trendAt as phaseTrendAt, usePhases, type NutritionPhase } from "../../lib/phases";
 import { DateField } from "./Pickers";
+import { BurnLine } from "./EnergyBalance";
 
 const short = (d: string) => fromYmd(d).toLocaleDateString("en-IE", { day: "numeric", month: "short" });
 const kg = (v: number) => v.toFixed(1);
@@ -303,7 +304,7 @@ export function WindowControls({ w, agg }: { w: TimeWindow; agg: Agg }) {
 }
 
 /** Weight page: weigh in, scale vs trend with ranges and granularity, insights, weigh-ins, body fat. */
-export default function WeightView({ nutri, checkins, setNutri, onClose, embedded, onPhase }: { nutri: NutritionData; checkins: Checkin[]; setNutri: (f: (n: NutritionData) => NutritionData) => void; onClose?: () => void; embedded?: boolean; onPhase?: () => void }) {
+export default function WeightView({ nutri, checkins, setNutri, onClose, embedded, onPhase, onBurn }: { nutri: NutritionData; checkins: Checkin[]; setNutri: (f: (n: NutritionData) => NutritionData) => void; onClose?: () => void; embedded?: boolean; onPhase?: () => void; onBurn?: () => void }) {
   const today = todayYmd();
   const [day, setDay] = useState(today);
   const existing = nutri.weights.find((w) => w.measured_on === day);
@@ -318,6 +319,7 @@ export default function WeightView({ nutri, checkins, setNutri, onClose, embedde
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pts = useMemo(() => trendWeights(nutri.weights), [nutri.weights]);
+  const totals = useMemo(() => dayTotals(nutri), [nutri]);
   const win = useTimeWindow(pts[0]?.day ?? today, today, 91);
   const shown = pts.filter((p) => p.day >= win.start && p.day <= win.end);
   const agg: Agg = win.aggPick ?? autoAgg(shown.length);
@@ -371,6 +373,7 @@ export default function WeightView({ nutri, checkins, setNutri, onClose, embedde
       </section>
 
       {phase && <PhaseCard p={phase} pts={pts} onOpen={onPhase} />}
+      <BurnLine nutri={nutri} totals={totals} onOpen={onBurn} />
 
       {pts.length > 1 ? (
         <section className="panel section wpanel">

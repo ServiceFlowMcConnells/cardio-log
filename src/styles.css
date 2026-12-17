@@ -2198,3 +2198,46 @@ body.kb-open .live-bar:not(.desk) { display: none; }
 .nr-nudge .btn { min-height: 40px; padding: 0; }
 .nr-nudge b { font-family: var(--display); font-size: 1.15rem; min-width: 44px; }
 .nr-done { margin: 0; }
+
+/* ---------- Energy balance (estimated expenditure) ---------- */
+.eb { gap: 10px; min-width: 0; overflow: hidden; }
+.eb-title { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.eb-title h2 { margin: 0; }
+.eb-head { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.eb-head > div { display: grid; align-content: start; }
+.eb-head .k { font-size: 0.85rem; color: var(--muted); }
+.eb-head b { font-family: var(--display); font-size: 1.9rem; line-height: 1.05; }
+.eb-head small { font-size: 0.78rem; color: var(--muted); }
+.eb-burn { color: var(--bike); }
+.eb-def { color: var(--in); }
+.eb-sur { color: var(--bike); }
+.eb-ink { color: var(--ink); }
+.eb-note { font-size: 0.88rem; color: var(--muted); margin: 0; border-left: 3px solid var(--bike); padding: 2px 0 2px 10px; }
+.eb-note b { color: var(--ink); }
+.eb-seg { display: flex; }
+.eb-seg button { flex: 1; }
+.eb-chart { width: 100%; height: auto; display: block; touch-action: pan-y; }
+.eb-trend { width: 100%; height: auto; display: block; }
+.eb-chart text, .eb-trend text { font-size: 11px; fill: var(--muted); }
+.eb-grid { stroke: var(--line); stroke-dasharray: 3 4; }
+.eb-axis { stroke: var(--line); }
+.eb-bar { fill: color-mix(in srgb, var(--ink) 55%, transparent); }
+.eb-bar.over { fill: var(--signal); }
+.eb-bar.today { fill: color-mix(in srgb, var(--ink) 22%, transparent); }
+.eb-bar.on { stroke: var(--ink); stroke-width: 1.5; }
+.eb-gapbar { fill: none; stroke: var(--line); stroke-dasharray: 3 3; }
+.eb-line { fill: none; stroke: var(--bike); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.eb-line.thin { stroke-width: 2.6; }
+.eb-dot { fill: var(--bike); }
+.eb-target { fill: none; stroke: var(--ink); stroke-width: 2; stroke-dasharray: 6 4; }
+.eb-leg { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 0.85rem; color: var(--muted); }
+.eb-leg i { display: inline-block; vertical-align: middle; margin-right: 6px; }
+.eb-leg .bar { width: 10px; height: 12px; border-radius: 2px; background: color-mix(in srgb, var(--ink) 55%, transparent); }
+.eb-leg .bar.over { background: var(--signal); }
+.eb-leg .line { width: 18px; border-top: 3px solid var(--bike); }
+.eb-leg .dash { width: 18px; border-top: 2px dashed var(--ink); }
+.eb-leg .gap { width: 10px; height: 12px; border-radius: 2px; border: 1.5px dashed var(--line); }
+.eb .ntr-controls { margin-top: 0; }
+.eb-wline { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 12px 14px; border: 0; border-radius: 14px; background: var(--panel); color: var(--ink); font: inherit; font-size: 0.92rem; margin-top: 10px; }
+.eb-wline b { font-family: var(--display); font-size: 1.05rem; }
+.eb-wline .go { color: var(--muted); font-size: 1.3rem; }

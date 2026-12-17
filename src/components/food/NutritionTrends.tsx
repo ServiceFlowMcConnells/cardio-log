@@ -5,6 +5,7 @@ import { addDays, dayTotals, fromYmd, targetFor, todayYmd, ymd } from "../../lib
 import { startOfWeek } from "../../lib/dates";
 import { MacroLetters, fmtG, fmtKcal } from "./bits";
 import { useDesktop } from "../../lib/desktop";
+import EnergyBalance from "./EnergyBalance";
 import type { Pinch } from "../../lib/chartGestures";
 import { pinchWindow, useChartGestures } from "../../lib/chartGestures";
 
@@ -197,6 +198,8 @@ export default function NutritionTrends({ nutri, onOpenDay }: { nutri: Nutrition
           </div>
         )}
       </section>
+
+      <EnergyBalance nutri={nutri} totals={totals} onOpenDay={onOpenDay} />
 
       <div className="cols" style={{ marginTop: 14 }}>
         <div className="col">

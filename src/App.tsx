@@ -434,7 +434,7 @@ export default function App() {
   } else if (view.k === "photos") {
     body = <ProgressPhotos key={view.add ? "add" : "list"} weights={data.nutrition.weights} startAdd={view.add} onBack={() => back()} onToast={(t) => { setToast(t); window.setTimeout(() => setToast(null), 2500); }} />;
   } else if (view.k === "weight") {
-    body = <WeightView nutri={data.nutrition} checkins={checkins} setNutri={setNutri} onClose={() => back()} onPhase={() => go({ k: "phase" })} />;
+    body = <WeightView nutri={data.nutrition} checkins={checkins} setNutri={setNutri} onClose={() => back()} onPhase={() => go({ k: "phase" })} onBurn={() => { go({ k: "nutrition" }); window.setTimeout(() => document.getElementById("energy")?.scrollIntoView({ behavior: "smooth", block: "start" }), 200); }} />;
   } else if (view.k === "settings") {
     body = (
       <SettingsView
