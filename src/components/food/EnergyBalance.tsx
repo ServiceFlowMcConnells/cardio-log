@@ -5,6 +5,9 @@ import { balanceDays, expenditureSeries, kgPerWeek, type BurnPoint } from "../..
 import { currentPhase, usePhases } from "../../lib/phases";
 import { startOfWeek } from "../../lib/dates";
 import { fmtKcal } from "./bits";
+import { useChartWidth } from "../../lib/chartWidth";
+import { useDesktop } from "../../lib/desktop";
+import { rangeBounds, useDeskRange } from "../../lib/deskRange";
 
 type Range = 7 | 30 | 91 | 182 | 365 | 0;
 type Agg = "D" | "W" | "M";
@@ -46,8 +49,14 @@ export default function EnergyBalance({ nutri, totals, onOpenDay }: { nutri: Nut
 
   const allDays = useMemo(() => [...totals.keys()].filter((d) => (totals.get(d)?.entries ?? 0) > 0).sort(), [totals]);
   const first = allDays[0] ?? today;
-  const start = range ? addDays(today, -(range - 1)) : first;
-  const end = today;
+  // On a laptop the top bar's date range sets the window
+  const desktop = useDesktop();
+  const desk = useDeskRange();
+  const db = desk ? rangeBounds(desk.range) : null;
+  const deskStart = db ? (db.from ? ymd(db.from) : first) : null;
+  const deskEnd = db ? (ymd(db.to) > today ? today : ymd(db.to)) : null;
+  const start = deskStart ?? (range ? addDays(today, -(range - 1)) : first);
+  const end = deskEnd ?? today;
   const burnMap = useMemo(() => new Map(series.map((p) => [p.day, p.burn])), [series]);
 
   const buckets = useMemo(() => {
@@ -101,13 +110,14 @@ export default function EnergyBalance({ nutri, totals, onOpenDay }: { nutri: Nut
   return (
     <>
       <section id="energy" className="panel grid eb" style={{ marginTop: 14 }}>
-        <div className="eb-title"><h2>Energy balance</h2><span className="small muted">{range ? `last ${range} days` : "all time"}</span></div>
+        <div className="eb-title"><h2>Energy balance</h2><span className="small muted">{deskStart ? `${fmtDay(start, { day: "numeric", month: "short" })} – ${fmtDay(end, { day: "numeric", month: "short" })}` : range ? `last ${range} days` : "all time"}</span></div>
         <div className="eb-head">
           <div><span className="k">Est. burn</span><b className="eb-burn num">{fmtKcal(burnAvg ?? latest!.burn)}</b><small>avg kcal a day</small></div>
           <div><span className="k">Eating</span><b className="num">{eat != null ? fmtKcal(eat) : "–"}</b><small>avg of {ds.length} logged day{ds.length === 1 ? "" : "s"}{ds.length < spanDays ? ` (of ${spanDays})` : ""}</small></div>
           <div><span className="k">{bal != null && bal > 0 ? "Surplus" : "Deficit"}</span><b className={`num ${bal != null && bal > 0 ? "eb-sur" : "eb-def"}`}>{bal != null ? signedKcal(bal) : "–"}</b><small>kcal a day{bal != null ? ` · ${signedKg(kgPerWeek(bal))}/wk` : ""}</small></div>
+          {desktop && target != null && <div><span className="k">Target vs burn now</span><b className="num">{signedKcal(target - latest!.burn)}</b><small>{fmtKcal(target)} target · {signedKg(kgPerWeek(target - latest!.burn))}/wk</small></div>}
         </div>
-        {target != null && (
+        {target != null && !desktop && (
           <p className="eb-note">
             Your burn is about <b>{fmtKcal(latest!.burn)}</b> a day now. Your target of <b>{fmtKcal(target)}</b> is {Math.abs(target - latest!.burn) < 50 ? <>right at it, so hitting it should hold you steady</> : <>about <b>{fmtKcal(Math.abs(target - latest!.burn))} {target < latest!.burn ? "below" : "above"}</b> it, about <b>{signedKg(kgPerWeek(target - latest!.burn))} a week</b> if you hit it</>}.
           </p>
@@ -123,10 +133,10 @@ export default function EnergyBalance({ nutri, totals, onOpenDay }: { nutri: Nut
           <span><i className="bar over" />{mode === "burn" ? "Over burn" : "Over target"}</span>
           {agg === "D" && <span><i className="gap" />Not logged</span>}
         </div>
-        <div className="ntr-controls">
-          <div className="seg ntr-ranges" role="group" aria-label="Range">
+        <div className={`ntr-controls${deskStart ? " agg-only" : ""}`}>
+          {!deskStart && <div className="seg ntr-ranges" role="group" aria-label="Range">
             {RANGES.map(({ r, label }) => <button key={label} className={range === r ? "on" : ""} aria-pressed={range === r} onClick={() => { setRange(r); setSel(null); }}>{label}</button>)}
-          </div>
+          </div>}
           <select className="input ntr-agg" value={agg} onChange={(e) => { setAgg(e.target.value as Agg); setSel(null); }} aria-label="Group by">
             <option value="D">Days</option>
             <option value="W">Weeks</option>
@@ -145,19 +155,29 @@ export default function EnergyBalance({ nutri, totals, onOpenDay }: { nutri: Nut
             </span>
             {agg === "D" && <button className="link small" onClick={() => onOpenDay(shown.start)}>Open day ›</button>}
           </div>
-        ) : (
+        ) : desktop ? <p className="small muted" style={{ margin: 0 }}>Hover a bar to read it · click for the day</p> : (
           <p className="small muted" style={{ margin: 0 }}>
             Burn is worked out from what you log and how your trend weight moves over the past four weeks, so it's only as good as your logging. Days you don't log are left out, not counted as zero; today counts once it's over. It never changes your targets.
           </p>
         )}
       </section>
-      <BurnTrend series={series} />
+      {desktop ? (
+        <div className="eb-row">
+          <BurnTrend series={series} />
+          <section className="panel grid eb" style={{ marginTop: 14 }}>
+            <div className="eb-title"><h2>How it's worked out</h2></div>
+            <p className="small muted" style={{ margin: 0 }}>Burn = average intake on the days you logged − the change in trend weight × 7,700 kcal per kg, over the past four weeks, then smoothed. Days you don't log are left out, not counted as zero; today counts once it's over. It needs 17 of 28 days logged and a few weigh-ins, and it's only as good as your logging. It never changes your targets.</p>
+          </section>
+        </div>
+      ) : <BurnTrend series={series} />}
     </>
   );
 }
 
 function BalanceChart({ buckets, mode, agg, active, onTap }: { buckets: Bucket[]; mode: Mode; agg: Agg; active: number | null; onTap: (i: number) => void }) {
-  const W = 340, H = 220, padL = 4, padR = 32, padT = 10, padB = 22;
+  const { ref, W, desktop } = useChartWidth(340);
+  const [hover, setHover] = useState<number | null>(null);
+  const H = desktop ? 260 : 220, padL = 4, padR = desktop ? 44 : 32, padT = 10, padB = 22;
   const vals = buckets.flatMap((b) => [b.kcal ?? 0, b.burn ?? 0, mode === "target" ? b.target ?? 0 : 0]);
   const top = Math.max(1000, Math.ceil((Math.max(...vals) * 1.08) / 500) * 500);
   const step = top > 3000 ? 1000 : 500;
@@ -172,11 +192,15 @@ function BalanceChart({ buckets, mode, agg, active, onTap }: { buckets: Bucket[]
   let tPath = "";
   buckets.forEach((b, i) => { if (b.target == null) return; const x0 = padL + i * bw, x1 = x0 + bw; tPath += `${tPath && buckets[i - 1]?.target != null ? "L" : "M"}${x0.toFixed(1)} ${y(b.target).toFixed(1)} L${x1.toFixed(1)} ${y(b.target).toFixed(1)} `; });
   const lastBurn = [...burnPath].reverse().find((p) => p);
-  const labelIdx = buckets.length <= 1 ? [0] : [0, Math.round((buckets.length - 1) / 3), Math.round((2 * (buckets.length - 1)) / 3), buckets.length - 1];
+  const nLab = Math.min(buckets.length, desktop ? Math.max(4, Math.floor(W / 130)) : 4);
+  const labelIdx = buckets.length <= 1 ? [0] : [...new Set(Array.from({ length: nLab }, (_, k) => Math.round((k * (buckets.length - 1)) / (nLab - 1))))];
   const lbl = (b: Bucket) => (b.today ? "Today" : fmtDay(b.start, agg === "M" ? { month: "short", year: "2-digit" } : { day: "numeric", month: "short" }));
+  const hb = hover != null ? buckets[hover] : null;
+  const tipDay = (b: Bucket) => (agg === "D" ? fmtDay(b.start, { weekday: "short", day: "numeric", month: "short" }) : agg === "W" ? `Week of ${fmtDay(b.start, { day: "numeric", month: "short" })}` : fmtDay(b.start, { month: "long", year: "numeric" }));
   return (
-    <svg className="eb-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Calories eaten against estimated burn">
-      {grid.map((v) => <g key={v}><line x1={padL} x2={W - padR} y1={y(v)} y2={y(v)} className="eb-grid" /><text x={W - padR + 5} y={y(v) + 4}>{v >= 1000 ? `${v / 1000}k` : v}</text></g>)}
+    <div className="eb-chartwrap" onMouseLeave={() => setHover(null)}>
+    <svg ref={ref} className="eb-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Calories eaten against estimated burn">
+      {grid.map((v) => <g key={v}><line x1={padL} x2={W - padR} y1={y(v)} y2={y(v)} className="eb-grid" /><text x={W - padR + 5} y={y(v) + 4}>{desktop ? fmtKcal(v) : v >= 1000 ? `${v / 1000}k` : v}</text></g>)}
       <line x1={padL} x2={W - padR} y1={y(0)} y2={y(0)} className="eb-axis" />
       {buckets.map((b, i) => {
         const x = padL + i * bw + bw * 0.18, w = Math.max(1, bw * 0.64);
@@ -194,17 +218,29 @@ function BalanceChart({ buckets, mode, agg, active, onTap }: { buckets: Bucket[]
       {mode === "burn" && lastBurn && <circle cx={lastBurn.x} cy={lastBurn.y} r={4} className="eb-dot" />}
       {mode === "target" && tPath && <path d={tPath} className="eb-target" />}
       {labelIdx.map((i, k) => <text key={k} x={cx(i)} y={H - 5} textAnchor={k === 0 && labelIdx.length > 1 ? "start" : k === labelIdx.length - 1 && labelIdx.length > 1 ? "end" : "middle"}>{lbl(buckets[i])}</text>)}
+      {desktop && hover != null && <line x1={cx(hover)} x2={cx(hover)} y1={padT} y2={y(0)} className="eb-cursor" />}
+      {desktop && buckets.map((_, i) => <rect key={`h${i}`} x={padL + i * bw} y={padT} width={bw} height={H - padT - padB} fill="transparent" style={{ cursor: "pointer" }} onMouseEnter={() => setHover(i)} onClick={() => onTap(i)} />)}
     </svg>
+    {desktop && hb && hover != null && (
+      <div className="eb-tip" style={{ left: Math.min(W - 110, Math.max(110, cx(hover))) }}>
+        <b>{tipDay(hb)}</b>
+        <span>{hb.kcal != null ? `${agg !== "D" ? "Avg " : ""}ate ${fmtKcal(hb.kcal)}` : "Nothing logged"}{hb.burn != null ? ` · burn ${fmtKcal(hb.burn)}` : ""}</span>
+        {hb.kcal != null && hb.burn != null && !hb.today && <span className={hb.kcal > hb.burn ? "eb-sur" : "eb-def"}>{signedKcal(hb.kcal - hb.burn)} kcal</span>}
+        {hb.target != null && <span className="muted">Target {fmtKcal(hb.target)}{hb.today ? " · today, not counted yet" : ""}</span>}
+      </div>
+    )}
+    </div>
   );
 }
 
 function BurnTrend({ series }: { series: BurnPoint[] }) {
+  const { ref, W, desktop } = useChartWidth(340);
   const today = todayYmd();
   const phase = currentPhase();
   const from = phase && phase.started_on > addDays(today, -730) ? phase.started_on : addDays(today, -90);
   const pts = series.filter((p) => p.day >= from);
   if (pts.length < 7) return null;
-  const W = 340, H = 130, padL = 4, padR = 42, padT = 10, padB = 22;
+  const H = desktop ? 190 : 130, padL = 4, padR = 46, padT = 10, padB = 22;
   const lo0 = Math.min(...pts.map((p) => p.burn)), hi0 = Math.max(...pts.map((p) => p.burn));
   const pad = Math.max(40, (hi0 - lo0) * 0.15);
   const lo = Math.floor((lo0 - pad) / 50) * 50, hi = Math.ceil((hi0 + pad) / 50) * 50;
@@ -220,7 +256,7 @@ function BurnTrend({ series }: { series: BurnPoint[] }) {
   return (
     <section className="panel grid eb" style={{ marginTop: 14 }}>
       <div className="eb-title"><h2>Estimated burn over time</h2><span className="small muted">{what ? "this phase" : "last 3 months"}</span></div>
-      <svg className="eb-trend" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Estimated burn over time">
+      <svg ref={ref} className="eb-trend" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Estimated burn over time">
         {ticks.map((v) => <g key={v}><line x1={padL} x2={W - padR} y1={y(v)} y2={y(v)} className="eb-grid" /><text x={W - padR + 5} y={y(v) + 4}>{fmtKcal(v)}</text></g>)}
         <path d={pts.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(p.burn).toFixed(1)}`).join(" ")} className="eb-line thin" />
         <circle cx={x(pts.length - 1)} cy={y(pts[pts.length - 1].burn)} r={4} className="eb-dot" />

@@ -1,3 +1,4 @@
+import { useChartWidth } from "../../lib/chartWidth";
 import { useEffect, useRef, useState } from "react";
 import type { TrendPoint } from "../../lib/nutrition";
 import { addDays, fromYmd, todayYmd } from "../../lib/nutrition";
@@ -65,7 +66,8 @@ export function RoadmapSection({ cur, trend, onEditCurrent, onStart }: { cur: Nu
 }
 
 function RoadChart({ road, trend, goal }: { road: Roadmap; trend: TrendPoint[]; goal: number | null }) {
-  const W = 340, H = 200, padL = 4, padR = 38, padT = 18, padB = 22;
+  const { ref, W, desktop } = useChartWidth(340);
+  const H = desktop ? 240 : 200, padL = 4, padR = 38, padT = 18, padB = 22;
   const end = road.points[road.points.length - 1].day;
   const span = Math.round((fromYmd(end).getTime() - fromYmd(road.from.day).getTime()) / 86400000);
   const back = Math.max(28, Math.min(91, Math.round(span * 0.35)));
@@ -86,7 +88,7 @@ function RoadChart({ road, trend, goal }: { road: Roadmap; trend: TrendPoint[]; 
   const histPath = hist.map((p, i) => `${i ? "L" : "M"}${x(p.day).toFixed(1)} ${y(p.trend).toFixed(1)}`).join(" ");
   const lastP = road.points[road.points.length - 1];
   return (
-    <svg className="rm-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Projected weight across your planned phases">
+    <svg ref={ref} className="rm-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Projected weight across your planned phases">
       {road.segments.map((s, i) => (
         <g key={i}>
           <rect x={x(addDays(s.start, -1))} y={padT} width={Math.max(1, x(s.end) - x(addDays(s.start, -1)))} height={H - padT - padB} className={`rm-band ${s.kind}`} />

@@ -1,3 +1,4 @@
+import { useChartWidth } from "../lib/chartWidth";
 import { useMemo, useState } from "react";
 import type { Exercise, Template, Workout } from "../lib/strength";
 import { MUSCLE_LABEL, fmtKg, type Muscle } from "../lib/strength";
@@ -34,11 +35,12 @@ function Bar({ title, sub, back, onBack }: { title: string; sub?: string; back: 
 /** e1RM so far (solid), projection to the end of training (dashed), likely range (band). */
 function ProjChart({ data, lift, b, p, big }: { data: BlockData; lift: MainLift; b: TrainingBlock; p: Projection; big?: boolean }) {
   const series = useMemo(() => e1rmSeries(lift.exercise_id, data.workouts, data.settings.e1rm_formula), [lift.exercise_id, data.workouts, data.settings.e1rm_formula]);
+  const { ref: wRef, W: wideW } = useChartWidth(340);
   const from = plusDays(b.started_on, -56);
   const end = trainingEnd(b);
   const pts = series.filter((x) => x.day >= from && x.day <= todayStr());
   if (!pts.length && !p.path.length) return null;
-  const W = big ? 340 : 320, H = big ? 190 : 46, padL = 4, padR = big ? 40 : 6, padT = big ? 12 : 4, padB = big ? 22 : 4;
+  const W = big ? wideW : 320, H = big ? 190 : 46, padL = 4, padR = big ? 40 : 6, padT = big ? 12 : 4, padB = big ? 22 : 4;
   const t = (d: string) => new Date(`${d}T12:00:00`).getTime();
   const t0 = t(from), t1 = t(end);
   const vals = [...pts.map((x) => x.e1rm), ...p.path.flatMap((x) => [x.lo, x.hi])];
@@ -55,7 +57,7 @@ function ProjChart({ data, lift, b, p, big }: { data: BlockData; lift: MainLift;
   if (big) { const step = hi - lo > 20 ? 10 : 5; for (let v = Math.ceil(lo / step) * step; v < hi; v += step) ticks.push(v); }
   const last = head[head.length - 1];
   return (
-    <svg className={`bk-chart${big ? " big" : ""}`} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label="e1RM and projection">
+    <svg ref={big ? wRef : undefined} className={`bk-chart${big ? " big" : ""}`} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label="e1RM and projection">
       {ticks.map((v) => <g key={v}><line x1={padL} x2={W - padR} y1={y(v)} y2={y(v)} className="bk-grid" /><text x={W - padR + 5} y={y(v) + 4}>{v}</text></g>)}
       <rect x={x(b.started_on)} y={0} width={Math.max(0, x(end) - x(b.started_on))} height={H - (big ? padB : 0)} className="bk-span" />
       {band && <path d={band} className="bk-band" />}

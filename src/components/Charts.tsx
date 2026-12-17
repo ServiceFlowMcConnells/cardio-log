@@ -1,3 +1,4 @@
+import { useChartWidth } from "../lib/chartWidth";
 import { formatShort, weekLabel } from "../lib/dates";
 import { round } from "../lib/calc";
 
@@ -11,7 +12,8 @@ function niceMax(v: number): number {
 export interface Point { t: number; v: number }
 
 export function WeeklyBars({ weeks, target, unit, format = (v) => String(Math.round(v)), deload, ill }: { weeks: { start: Date; value: number }[]; target?: number; unit: string; format?: (v: number) => string; deload?: (weekStart: Date) => boolean; ill?: (weekStart: Date) => boolean }) {
-  const W = 340, H = 170, padL = 30, padB = 22, padT = 10;
+  const { ref, W, desktop } = useChartWidth(340);
+  const H = desktop ? 200 : 170, padL = 30, padB = 22, padT = 10;
   const max = niceMax(Math.max((target ?? 0) * 1.15, ...weeks.map((w) => w.value), unit === "min" ? 30 : 1));
   const bw = (W - padL) / weeks.length;
   const y = (m: number) => padT + (H - padT - padB) * (1 - m / max);
@@ -19,7 +21,7 @@ export function WeeklyBars({ weeks, target, unit, format = (v) => String(Math.ro
   const grid = [];
   for (let i = 0; i <= 4; i++) grid.push(gridStep * i);
   return (
-    <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Weekly ${unit} for the last ${weeks.length} weeks${target ? ` against a target of ${target}` : ""}`}>
+    <svg ref={ref} className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Weekly ${unit} for the last ${weeks.length} weeks${target ? ` against a target of ${target}` : ""}`}>
       {grid.map((g) => (
         <g key={g}>
           <line className="axis" x1={padL} x2={W} y1={y(g)} y2={y(g)} opacity={g === 0 ? 1 : 0.6} />
@@ -68,7 +70,8 @@ export function WeeklyBars({ weeks, target, unit, format = (v) => String(Math.ro
 }
 
 export function TrendChart({ points, color, unit, avg, band, deloads, ill, whole }: { points: Point[]; color: string; unit: string; avg?: Point[]; band?: [number, number]; deloads?: { from: number; to: number }[]; ill?: { from: number; to: number }[]; whole?: boolean }) {
-  const W = 340, H = 160, padL = 34, padB = 22, padT = 10, padR = 8;
+  const { ref, W, desktop } = useChartWidth(340);
+  const H = desktop ? 190 : 160, padL = 34, padB = 22, padT = 10, padR = 8;
   const ts = points.map((p) => p.t);
   const vs = points.map((p) => p.v);
   let t0 = Math.min(...ts), t1 = Math.max(...ts);
@@ -84,7 +87,7 @@ export function TrendChart({ points, color, unit, avg, band, deloads, ill, whole
   const xTicks = [t0, (t0 + t1) / 2, t1];
   const inDl = (t: number) => (deloads ?? []).some((d) => t >= d.from && t <= d.to);
   return (
-    <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Trend in ${unit}`}>
+    <svg ref={ref} className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Trend in ${unit}`}>
       {yTicks.map((v, i) => (
         <g key={i}>
           <line className="axis" x1={padL} x2={W - padR} y1={y(v)} y2={y(v)} opacity={0.6} />

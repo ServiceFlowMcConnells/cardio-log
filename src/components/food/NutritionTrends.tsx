@@ -1,3 +1,4 @@
+import { mergeRefs, useChartWidth } from "../../lib/chartWidth";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { rangeBounds, useDeskRange } from "../../lib/deskRange";
 import type { DayTotal, NutritionData } from "../../lib/nutrition";
@@ -221,7 +222,8 @@ function MacroChart({ buckets, on, gramKey, agg, today, active, onPinch, onHover
   onPinch: (p: Pinch) => void; onHover: (i: number | null) => void; onTap: (i: number) => void; onHoldEnd: (i: number) => void;
 }) {
   const wide = useDesktop();
-  const W = wide ? 900 : 340, H = wide ? 260 : 190, padL = 8, padR = 36, padT = 8, padB = 22;
+  const { ref: wRef, W } = useChartWidth(340);
+  const H = wide ? 260 : 190, padL = 8, padR = 36, padT = 8, padB = 22;
   const n = buckets.length;
   const slot = (W - padL - padR) / Math.max(1, n);
   // Which bar is under this x
@@ -239,6 +241,7 @@ function MacroChart({ buckets, on, gramKey, agg, today, active, onPinch, onHover
     tap: (x) => onTap(at(x)),
     readDone: (x) => onHoldEnd(at(x)),
   });
+  const svgRef = useMemo(() => mergeRefs<SVGSVGElement>(bind.ref, wRef), [bind.ref, wRef]);
   const segs = (b: Bucket) => {
     const a = b.avg;
     if (!a) return [] as { s: Series; v: number }[];
@@ -260,7 +263,7 @@ function MacroChart({ buckets, on, gramKey, agg, today, active, onPinch, onHover
     return (n - 1 - i) % every === 0 ? fromYmd(b.start).toLocaleDateString("en-IE", { day: "numeric", month: "short" }) : "";
   };
   return (
-    <svg className="chart ntr-chart" viewBox={`0 0 ${W} ${H}`} {...bind} role="img" aria-label={gramKey ? `${gramKey} by ${agg === "D" ? "day" : agg === "W" ? "week" : "month"}` : "Calories from protein, fat and carbs"}>
+    <svg className="chart ntr-chart" viewBox={`0 0 ${W} ${H}`} {...bind} ref={svgRef} role="img" aria-label={gramKey ? `${gramKey} by ${agg === "D" ? "day" : agg === "W" ? "week" : "month"}` : "Calories from protein, fat and carbs"}>
       {ticks.map((t) => (
         <g key={t}>
           <line className="axis" x1={padL} x2={W - padR} y1={y(t)} y2={y(t)} opacity={t === 0 ? 1 : 0.5} strokeDasharray={t === 0 ? undefined : "3 3"} />

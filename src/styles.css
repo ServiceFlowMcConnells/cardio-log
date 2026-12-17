@@ -2321,3 +2321,47 @@ body.kb-open .live-bar:not(.desk) { display: none; }
 .mc-sw.on { background: var(--in); }
 .mc-sw.on::after { left: 21px; }
 .mc-src { font-size: 0.78rem; color: var(--muted); margin: 0; }
+
+/* ---------- Desktop: grouped sidebar, + New menu, dialogs, tighter density ---------- */
+.side-group { display: flex; flex-direction: column; gap: 1px; }
+.side-group + .side-group { margin-top: 10px; }
+.side-group-title { font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 700; padding: 4px 12px 4px; }
+.sidebar.collapsed .side-group-title { display: block; height: 1px; padding: 0; margin: 4px 14px; background: var(--line); font-size: 0; overflow: hidden; }
+.desk-shell .side-item { padding: 7px 12px; font-size: 0.9rem; border-radius: 8px; }
+.desk-shell .side-item svg { width: 18px; height: 18px; }
+.nw { position: relative; }
+.nw .tb-btn { display: inline-flex; align-items: center; gap: 6px; }
+.nw-menu { position: absolute; right: 0; top: calc(100% + 6px); width: 290px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 14px 34px rgba(0, 0, 0, 0.18); padding: 6px; z-index: 50; }
+.nw-title { display: block; margin: 8px 10px 4px; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.nw-item { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; color: var(--ink); font: 500 0.9rem var(--body); padding: 7px 10px; border-radius: 6px; text-align: left; cursor: pointer; }
+.nw-item:hover:not(:disabled), .nw-item:focus-visible { background: var(--ground); outline: none; }
+.nw-item:disabled { color: var(--muted); cursor: default; }
+.nw-item kbd { margin-left: auto; font: 600 0.72rem var(--body); color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; }
+.nw-item small { margin-left: auto; font-size: 0.72rem; }
+/* Bottom sheets open as centred dialogs on a laptop */
+.desk-modal .sheet { left: 50%; right: auto; top: 50%; bottom: auto; width: min(460px, calc(100vw - 48px)); height: auto; min-height: 0; max-height: min(720px, calc(100vh - 80px)); border-radius: 12px; transform: translate(-50%, -46%); opacity: 0; transition: transform 0.18s ease, opacity 0.18s ease, visibility 0s linear 0.18s; padding-bottom: 0; }
+.desk-modal .sheet.open { transform: translate(-50%, -50%); opacity: 1; transition: transform 0.18s ease, opacity 0.18s ease; }
+.desk-modal .sheet-handle, .desk-modal .sheet-grab { display: none; }
+.desk-modal .sheet-head { padding: 12px 14px 10px; }
+/* Density: smaller radii, hairline borders, less padding */
+.app.desk .panel { border-radius: 10px; padding: 16px 18px; border: 1px solid var(--line); box-shadow: none; }
+.app.desk .panel .panel { border: 0; }
+.app.desk .seg { border-radius: 9px; padding: 3px; gap: 3px; }
+.app.desk .seg button { min-height: 32px; border-radius: 7px; font-size: 0.875rem; }
+.app.desk .btn { min-height: 36px; border-radius: 8px; font-size: 0.92rem; }
+.app.desk .input { min-height: 36px; border-radius: 8px; }
+.app.desk .icon-btn { width: 34px; height: 34px; }
+.app.desk .section { margin-top: 20px; }
+.app.desk h2 { font-size: 1.05rem; }
+.app.desk .eb-head b, .app.desk .mc-out b, .app.desk .mc-tot b { font-size: 1.45rem; }
+.app.desk .mc-kcal b { font-size: 2rem; }
+.eb-chartwrap { position: relative; }
+.eb-cursor { stroke: var(--muted); stroke-dasharray: 2 3; }
+.eb-tip { position: absolute; top: 6px; transform: translateX(-50%); background: var(--panel); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15); padding: 7px 10px; font-size: 0.8rem; display: grid; gap: 1px; pointer-events: none; white-space: nowrap; z-index: 2; }
+.eb-row { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.app.desk .eb-head { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); gap: 0; border: 1px solid var(--line); border-radius: 8px; }
+.app.desk .eb-head > div { padding: 10px 14px; border-left: 1px solid var(--line); }
+.app.desk .eb-head > div:first-child { border-left: 0; }
+.app.desk .eb-head .k { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; }
+.app.desk .eb-seg { justify-self: start; }
+.app.desk .eb-seg button { padding: 0 16px; }

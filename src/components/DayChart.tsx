@@ -1,3 +1,4 @@
+import { mergeRefs, useChartWidth } from "../lib/chartWidth";
 import { useMemo, useState } from "react";
 import { addDays, fromYmd, todayYmd, ymd } from "../lib/nutrition";
 import { startOfWeek } from "../lib/dates";
@@ -137,7 +138,8 @@ function Chart({ buckets, agg, active, wide, today, kind, color = "var(--ink)", 
   buckets: Bucket[]; agg: Agg; active: number | null; wide: boolean; today: string;
   onPinch: Parameters<typeof useChartGestures>[0]["onPinch"]; onHover: (i: number | null) => void; onTap: (i: number) => void; onHoldEnd: (i: number) => void;
 }) {
-  const W = wide ? 900 : 340, H = wide ? 240 : 170, padL = 8, padR = 36, padT = 8, padB = 22;
+  const { ref: wRef, W } = useChartWidth(340);
+  const H = wide ? 240 : 170, padL = 8, padR = 36, padT = 8, padB = 22;
   const n = buckets.length;
   const slot = (W - padL - padR) / Math.max(1, n);
   const at = (clientX: number) => {
@@ -153,6 +155,7 @@ function Chart({ buckets, agg, active, wide, today, kind, color = "var(--ink)", 
     tap: (x) => onTap(at(x)),
     readDone: (x) => onHoldEnd(at(x)),
   });
+  const svgRef = useMemo(() => mergeRefs<SVGSVGElement>(bind.ref, wRef), [bind.ref, wRef]);
 
   const vals = buckets.map((b) => b.avg).filter((v): v is number => v != null);
   let lo: number, hi: number;
@@ -184,7 +187,7 @@ function Chart({ buckets, agg, active, wide, today, kind, color = "var(--ink)", 
   const dots = kind === "line" && n <= 120;
 
   return (
-    <svg className="chart ntr-chart" viewBox={`0 0 ${W} ${H}`} {...bind} role="img" aria-label={`${title} by ${agg === "D" ? "day" : agg === "W" ? "week" : "month"}`}>
+    <svg className="chart ntr-chart" viewBox={`0 0 ${W} ${H}`} {...bind} ref={svgRef} role="img" aria-label={`${title} by ${agg === "D" ? "day" : agg === "W" ? "week" : "month"}`}>
       {band && <rect x={padL} width={W - padL - padR} y={y(Math.min(band[1], top))} height={Math.max(0, y(Math.max(band[0], bot)) - y(Math.min(band[1], top)))} fill="var(--in)" opacity={0.12} />}
       {ticks.map((t) => (
         <g key={t}>

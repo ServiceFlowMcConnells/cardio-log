@@ -1,3 +1,4 @@
+import { useChartWidth } from "../lib/chartWidth";
 import { minutesByDay, streak, useMeditation } from "../lib/meditation";
 import { dailyTotals, hitRate, litres, useWater } from "../lib/hydration";
 import type { DayActivity } from "../lib/health";
@@ -42,11 +43,12 @@ export function StepsChart({ activity, target }: { activity: DayActivity[]; targ
   const by = new Map(activity.map((d) => [d.day, d.steps]));
   const vals = days.map((d) => by.get(d) ?? null);
   const max = Math.max(target * 1.15, ...vals.map((v) => v ?? 0));
-  const W = 340, H = 150, padL = 4, padR = 34, padT = 8, padB = 18;
+  const { ref, W, desktop } = useChartWidth(340);
+  const H = desktop ? 180 : 150, padL = 4, padR = 34, padT = 8, padB = 18;
   const slot = (W - padL - padR) / days.length;
   const y = (v: number) => padT + (H - padT - padB) * (1 - v / max);
   return (
-    <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Daily steps, last 30 days">
+    <svg ref={ref} className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Daily steps, last 30 days">
       <line className="axis" x1={padL} x2={W - padR} y1={y(target)} y2={y(target)} strokeDasharray="4 3" />
       <text x={W - padR + 4} y={y(target) + 4}>{target >= 1000 ? `${Math.round(target / 100) / 10}k` : target}</text>
       {vals.map((v, i) => v != null && (

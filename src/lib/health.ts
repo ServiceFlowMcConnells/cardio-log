@@ -247,4 +247,5 @@ export async function loadActivity(sinceDays = 400): Promise<DayActivity[]> {
 }
 
 /** "7 h 12 m" */
-export const hm = (min: number) => `${Math.floor(min / 60)} h ${String(Math.round(min % 60)).padStart(2, "0")} m`;
+/** "7 h 05 m". Rounds to the minute first, so 419.7 min is 7 h 00 m, not 6 h 60 m. */
+export const hm = (min: number) => { const t = Math.round(min); return `${Math.floor(t / 60)} h ${String(t % 60).padStart(2, "0")} m`; };

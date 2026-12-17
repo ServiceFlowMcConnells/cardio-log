@@ -1,3 +1,4 @@
+import { mergeRefs, useChartWidth } from "../../lib/chartWidth";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { rangeBounds, useDeskRange } from "../../lib/deskRange";
 import type { Checkin } from "../../lib/readiness";
@@ -73,9 +74,11 @@ export function WeightChart({ points, compact, agg = "D", show = { scale: true, 
     clear: () => setHover(null),
     tap: (x, mouse) => (mouse ? pickRef.current(x) : setHover(null)), // a quick tap clears the reading
   });
+  const { ref: wRef, W: wideW } = useChartWidth(340);
+  const svgRef = useMemo(() => mergeRefs<SVGSVGElement>(bind.ref, wRef), [bind.ref, wRef]);
   const pts = aggregate(points, agg);
   if (pts.length < 2) return null;
-  const W = wide && !compact ? 760 : 340, H = compact ? 130 : wide ? 260 : 200, padL = 6, padR = 34, padB = 22, padT = 12;
+  const W = compact ? 340 : wideW, H = compact ? 130 : wide ? 260 : 200, padL = 6, padR = 34, padB = 22, padT = 12;
   const vals = pts.flatMap((p) => [...(show.scale && p.scale != null ? [p.scale] : []), ...(show.trend ? [p.trend] : [])]);
   if (goal != null) vals.push(goal);
   const lo = Math.min(...vals), hi = Math.max(...vals);
@@ -126,6 +129,7 @@ export function WeightChart({ points, compact, agg = "D", show = { scale: true, 
         role="img"
         aria-label={`${unit.aria}: ${val(pts[n].trend)}`}
         {...bind}
+        ref={svgRef}
       >
         {ticks.map((v) => (
           <g key={v}>

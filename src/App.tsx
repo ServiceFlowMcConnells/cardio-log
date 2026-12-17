@@ -7,8 +7,8 @@ import { useCallback, useEffect, useRef, useState, useMemo } from "react";
 import { useHistoryTrap } from "./lib/backNav";
 import { DesktopContext, useDesktopMedia } from "./lib/desktop";
 import { setWeekStart } from "./lib/dates";
-import Sidebar, { type DeskNav } from "./components/Sidebar";
-import TopBar, { type Crumb } from "./components/desk/TopBar";
+import Sidebar, { NAV_LABEL, type DeskNav } from "./components/Sidebar";
+import TopBar, { type Crumb, type NewGroup } from "./components/desk/TopBar";
 import { DeskRangeContext, inRange, loadDeskRange, saveDeskRange, type DeskRange } from "./lib/deskRange";
 import type { Session as AuthSession } from "@supabase/supabase-js";
 import { supabase } from "./lib/supabase";
@@ -139,6 +139,20 @@ export default function App() {
   const [weighIn, setWeighIn] = useState(false);
   const [adjustOpen, setAdjustOpen] = useState(false);
   const [meditate, setMeditate] = useState(false);
+  // Desktop keyboard shortcuts (F food, C cardio, W weigh-in); handlers are set on each desktop render
+  const deskKeys = useRef<Record<string, () => void>>({});
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+      if (document.querySelector(".sheet.open, [aria-modal='true'].open, .nw-menu")) return;
+      const f = deskKeys.current[e.key.toLowerCase()];
+      if (f) { e.preventDefault(); f(); }
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
   const [toast, setToast] = useState<string | null>(null);
   // Desktop: the shared date range in the top bar, and whether the sidebar is collapsed to icons
   const [deskRange, setDeskRangeState] = useState<DeskRange>(loadDeskRange);
@@ -575,15 +589,43 @@ export default function App() {
   );
 
   if (desktop) {
-    const deskActive: DeskNav = view.k === "plan" ? "plan" : view.k === "settings" ? "settings" : activeTab;
+    const deskActive: DeskNav = view.k === "plan" ? "plan" : view.k === "settings" ? "settings"
+      : view.k === "block" || view.k === "block-lift" || view.k === "block-analysis" || view.k === "block-edit" ? "block"
+        : view.k === "phase" ? "phase" : view.k === "macro-calc" ? "macro" : view.k === "weight" ? "weight" : activeTab;
     const onNav = (n: DeskNav) => {
-      if (n === "plan") { stack.current = []; setView({ k: "plan" }); }
-      else if (n === "settings") { stack.current = []; setView({ k: "settings" }); }
+      const top = (v: View) => { stack.current = []; setView(v); };
+      if (n === "plan") top({ k: "plan" });
+      else if (n === "settings") top({ k: "settings" });
+      else if (n === "block") { setTab("train"); top({ k: "block" }); }
+      else if (n === "phase") { setTab("food"); top({ k: "phase" }); }
+      else if (n === "macro") { setTab("food"); top({ k: "macro-calc" }); }
+      else if (n === "weight") { setTab("progress"); top({ k: "weight" }); }
       else home(n);
     };
+    const logFoodDesk = () => { setFoodDay(todayYmd()); stack.current = []; setView({ k: "food-add" }); };
+    const todayScan = todaysCheckin(checkins);
+    const newMenu: NewGroup[] = [
+      { title: "Log", items: [
+        { label: "Food", kbd: "F", onClick: logFoodDesk },
+        { label: "Cardio", kbd: "C", onClick: () => go({ k: "cardio", session: null }) },
+        { label: "Weigh-in", kbd: "W", onClick: () => setWeighIn(true) },
+        { label: "Body fat reading", onClick: () => { onNav("weight"); window.setTimeout(() => { const el = document.querySelector<HTMLElement>(".bf-section"); el?.scrollIntoView({ behavior: "smooth", block: "center" }); el?.querySelector<HTMLInputElement>("input.input")?.focus({ preventScroll: true }); }, 250); } },
+        { label: todayScan ? "Readiness scan (done today)" : "Readiness scan", onClick: () => go({ k: "readiness", checkin: todayScan ?? null, next: "home" }) },
+        { label: "Meditation", onClick: () => setMeditate(true) },
+      ] },
+      { title: "Plan and adjust", items: [
+        { label: "Adjust training", onClick: () => setAdjustOpen(true) },
+        { label: "Phase & goal", onClick: () => onNav("phase") },
+        { label: "Macro calculator", onClick: () => onNav("macro") },
+        { label: "Training block", onClick: () => onNav("block") },
+        ...(plannerOn ? [{ label: "Plan my week", onClick: () => onNav("plan") }] : []),
+      ] },
+      { title: "Phone only", items: [{ label: "Start a workout", note: "record it on your phone" }] },
+    ];
+    deskKeys.current = { f: logFoodDesk, c: () => go({ k: "cardio", session: null }), w: () => setWeighIn(true) };
     // Editors and forms read best at a comfortable width; overview pages use the full width
     const narrow = ["cardio", "template", "program", "settings", "readiness", "workout", "food-edit", "recipe", "targets", "phase", "block-edit", "block-lift", "block-analysis", "block"].includes(view.k);
-    const SECTION: Record<DeskNav, string> = { week: "Dashboard", food: "Food", plan: "Plan my week", train: "Programs & templates", exercises: "Exercises", history: "History", progress: "Progress", settings: "Settings" };
+    const SECTION = NAV_LABEL;
     const sub: string | null = (() => {
       switch (view.k) {
         case "cardio": return view.session ? "Edit cardio" : "Log cardio";
@@ -607,7 +649,8 @@ export default function App() {
         default: return null;
       }
     })();
-    const crumbs: Crumb[] = [{ label: SECTION[deskActive], onClick: () => onNav(deskActive) }, ...(sub ? [{ label: sub }] : [])];
+    const sectionTop = (deskActive === "phase" && view.k === "phase") || (deskActive === "macro" && view.k === "macro-calc") || (deskActive === "weight" && view.k === "weight") || (deskActive === "block" && view.k === "block");
+    const crumbs: Crumb[] = [{ label: SECTION[deskActive], onClick: () => onNav(deskActive) }, ...(sub && !sectionTop ? [{ label: sub }] : [])];
     // Screens whose charts and lists follow the top bar's date range
     const onProgress = view.k === "tabs" && tab === "progress";
     const showRange = onProgress || (view.k === "tabs" && tab === "history") || view.k === "nutrition" || view.k === "weight";
@@ -623,15 +666,21 @@ export default function App() {
             <Sidebar active={deskActive} onNav={onNav} email={auth.user.email ?? ""} collapsed={sideCollapsed} hidePlan={!plannerOn}
               onToggle={() => setSideCollapsed((c) => { try { localStorage.setItem("rlntls:side-collapsed", c ? "0" : "1"); } catch { /* private mode */ } return !c; })} />
             <div className="desk-main">
-              <TopBar crumbs={crumbs} showRange={showRange} tabs={tabs}
-                onLogCardio={() => go({ k: "cardio", session: null })}
-                onLogFood={() => { setFoodDay(todayYmd()); stack.current = []; setView({ k: "food-add" }); }} />
+              <TopBar crumbs={crumbs} showRange={showRange} tabs={tabs} menu={newMenu} />
               <main className={`app desk${narrow ? " narrow" : ""}`}>
                 {liveBar(true)}
                 {banner}
                 {body}
               </main>
             </div>
+            <div className="desk-modal">
+              <AdjustSheet open={adjustOpen} onClose={() => setAdjustOpen(false)} workouts={data.workouts} plannerOn={plannerOn} />
+              <WeighInSheet open={weighIn} onClose={() => setWeighIn(false)} nutri={data.nutrition} setNutri={setNutri}
+                onSaved={(t) => { setToast(t); window.setTimeout(() => setToast(null), 2500); }} />
+              <MeditationSheet open={meditate} onClose={() => setMeditate(false)}
+                onSaved={(t) => { setToast(t); window.setTimeout(() => setToast(null), 2500); }} />
+            </div>
+            {toast && <div className="toast" role="status">{toast}</div>}
           </div>
         </DeskRangeContext.Provider>
       </DesktopContext.Provider>
