@@ -16,6 +16,10 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet" />
     <title>RLNTLS</title>
+    <script>
+      // Laptop light/dark choice from the sidebar toggle, applied before the app loads (phones follow the system)
+      try { var t = localStorage.getItem("rlntls:theme"); if ((t === "light" || t === "dark") && window.matchMedia("(min-width: 1024px)").matches) document.documentElement.setAttribute("data-theme", t); } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -1,4 +1,5 @@
 import type { Tab } from "./TabBar";
+import type { Theme } from "../lib/theme";
 
 export type DeskNav = Tab | "plan" | "settings" | "block" | "phase" | "macro" | "weight";
 
@@ -29,7 +30,8 @@ const GROUPS: { title: string | null; items: DeskNav[] }[] = [
   { title: "Body & progress", items: ["progress", "weight", "history"] },
 ];
 
-export default function Sidebar({ active, onNav, email, collapsed, onToggle, hidePlan = false }: { active: DeskNav; onNav: (n: DeskNav) => void; email: string; collapsed: boolean; onToggle: () => void; hidePlan?: boolean }) {
+export default function Sidebar({ active, onNav, email, collapsed, onToggle, hidePlan = false, theme }: { active: DeskNav; onNav: (n: DeskNav) => void; email: string; collapsed: boolean; onToggle: () => void; hidePlan?: boolean; theme: { theme: Theme; overridden: boolean; set: (t: Theme | null) => void } }) {
+  const dark = theme.theme === "dark";
   return (
     <aside className={`sidebar${collapsed ? " collapsed" : ""}`} aria-label="Main">
       <div className="side-brand">
@@ -57,6 +59,16 @@ export default function Sidebar({ active, onNav, email, collapsed, onToggle, hid
       </nav>
       <div className="side-foot">
         {!collapsed && <p className="small muted side-note">Record strength workouts on your phone.<span className="side-email">{email}</span></p>}
+        <div className="side-theme">
+          <button className="side-item" role="switch" aria-checked={dark} onClick={() => theme.set(dark ? "light" : "dark")} title={collapsed ? (dark ? "Switch to light mode" : "Switch to dark mode") : undefined} aria-label={collapsed ? "Dark mode" : undefined}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              {dark ? <path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" /> : <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" /></>}
+            </svg>
+            <span className="side-label">Dark mode</span>
+            <span className={`side-switch${dark ? " on" : ""}`} aria-hidden="true" />
+          </button>
+          {theme.overridden && !collapsed && <button className="link small side-sys" onClick={() => theme.set(null)}>Match system setting</button>}
+        </div>
         <button className="side-item side-toggle" onClick={onToggle} aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} title={collapsed ? "Expand sidebar" : "Collapse sidebar"}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{collapsed ? <path d="M9 6l6 6-6 6" /> : <path d="M15 6l-6 6 6 6" />}</svg>
           <span className="side-label">Collapse</span>

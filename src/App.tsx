@@ -8,6 +8,7 @@ import { useHistoryTrap } from "./lib/backNav";
 import { DesktopContext, useDesktopMedia } from "./lib/desktop";
 import { setWeekStart } from "./lib/dates";
 import Sidebar, { NAV_LABEL, type DeskNav } from "./components/Sidebar";
+import { useTheme } from "./lib/theme";
 import TopBar, { type Crumb, type NewGroup } from "./components/desk/TopBar";
 import { DeskRangeContext, inRange, loadDeskRange, saveDeskRange, type DeskRange } from "./lib/deskRange";
 import type { Session as AuthSession } from "@supabase/supabase-js";
@@ -172,6 +173,7 @@ export default function App() {
   const userId = auth?.user.id;
   useRestAlerts(data.exercises);
   const desktop = useDesktopMedia();
+  const theme = useTheme(desktop);
 
   // Back button: previous screen, then the Week tab, then leave the app
   const stack = useRef<View[]>([]);
@@ -663,7 +665,7 @@ export default function App() {
       <DesktopContext.Provider value={true}>
         <DeskRangeContext.Provider value={{ range: deskRange, setRange: setDeskRange }}>
           <div className={`desk-shell${sideCollapsed ? " side-collapsed" : ""}`}>
-            <Sidebar active={deskActive} onNav={onNav} email={auth.user.email ?? ""} collapsed={sideCollapsed} hidePlan={!plannerOn}
+            <Sidebar active={deskActive} onNav={onNav} email={auth.user.email ?? ""} collapsed={sideCollapsed} hidePlan={!plannerOn} theme={theme}
               onToggle={() => setSideCollapsed((c) => { try { localStorage.setItem("rlntls:side-collapsed", c ? "0" : "1"); } catch { /* private mode */ } return !c; })} />
             <div className="desk-main">
               <TopBar crumbs={crumbs} showRange={showRange} tabs={tabs} menu={newMenu} />
