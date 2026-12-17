@@ -37,10 +37,22 @@ export async function savePlan(dates: string[], rows: { planned_on: string; temp
   }
 }
 
-/** Was this planned day trained (a workout from that template on that date)? */
-export function plannedStatus(p: PlannedWorkout, workouts: Workout[], today = ymd(new Date())): "done" | "today" | "planned" | "missed" | "other" {
+/** Trained early: the same workout done in the 2 days before its planned day (and not itself planned on the day it
+ *  was done), e.g. Hypertrophy A planned for Thursday but done on Wednesday. */
+export function doneEarly(p: { planned_on: string; template_id: string }, workouts: { started_at: string; template_id: string | null }[], planned: { planned_on: string; template_id: string }[] = []): boolean {
+  const from = addDaysYmd(p.planned_on, -2);
+  return workouts.some((w) => {
+    if (w.template_id !== p.template_id) return false;
+    const d = ymd(new Date(w.started_at));
+    return d >= from && d < p.planned_on && !planned.some((x) => x.planned_on === d && x.template_id === p.template_id);
+  });
+}
+
+/** Was this planned day trained (a workout from that template on that date, or the same one done up to 2 days early)? */
+export function plannedStatus(p: PlannedWorkout, workouts: Workout[], today = ymd(new Date()), planned: PlannedWorkout[] = []): "done" | "today" | "planned" | "missed" | "other" {
   const sameDay = workouts.filter((w) => ymd(new Date(w.started_at)) === p.planned_on);
   if (sameDay.some((w) => w.template_id === p.template_id)) return "done";
+  if (doneEarly(p, workouts, planned)) return "done";
   if (sameDay.length) return "other";
   if (p.planned_on === today) return "today";
   return p.planned_on < today ? "missed" : "planned";

@@ -3,6 +3,7 @@
 // template can still be started on its own without moving it.
 import { supabase } from "./supabase";
 import type { Template, Workout } from "./strength";
+import { doneEarly } from "./schedule";
 
 export interface Program {
   id: string;
@@ -108,7 +109,7 @@ export function nextUp(d: { templates: Template[]; workouts: Workout[]; programs
   const today = (() => { const t = new Date(); return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`; })();
   const plan = d.planned?.find((p) => p.planned_on === today);
   const planT = plan ? d.templates.find((t) => t.id === plan.template_id) : undefined;
-  const doneToday = planT && d.workouts.some((w) => w.template_id === planT.id && new Date(w.started_at).toDateString() === new Date().toDateString());
+  const doneToday = planT && (d.workouts.some((w) => w.template_id === planT.id && new Date(w.started_at).toDateString() === new Date().toDateString()) || doneEarly(plan!, d.workouts, d.planned));
   if (planT && !doneToday) {
     const n = active ? nextInProgram(active, d.templates) : null;
     return { template: planT, program: n && n.template.id === planT.id ? active : null, step: n && n.template.id === planT.id ? n.index : null, planned: true };

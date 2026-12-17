@@ -5,7 +5,7 @@ import { MUSCLE_LABEL } from "../../lib/strength";
 import type { Checkin } from "../../lib/readiness";
 import { BAND_LABEL, LOW_RUN, adjustmentFor, latestPhase, lowReadinessCount, todaysCheckin } from "../../lib/readiness";
 import { addDays, startOfWeek } from "../../lib/dates";
-import { addDaysYmd, nextDays, planAdvice, plannedTemplate, ymd } from "../../lib/schedule";
+import { addDaysYmd, doneEarly, nextDays, planAdvice, plannedTemplate, ymd } from "../../lib/schedule";
 import { nextUp } from "../../lib/programs";
 import { deloadToday } from "../../lib/deload";
 import { plannedRemaining } from "../../lib/cardioPlan";
@@ -65,13 +65,14 @@ export function heroSession(data: AppData, today = ymd(new Date())): HeroSession
     const up = nextUp(data);
     return up && up.template.id === t.id && up.program && up.step != null ? `${up.program.name} · workout ${String.fromCharCode(65 + up.step)} of ${up.program.steps.length}` : null;
   };
-  const todayPlan = planned.find((p) => p.planned_on === today && tpl(p.template_id));
+  // A planned session you already did a day or two early doesn't count as still to do
+  const todayPlan = planned.find((p) => p.planned_on === today && tpl(p.template_id) && !doneEarly(p, workouts, planned));
   const restToday = sickRestDay(today);
   if (todayPlan && !doneToday && !restToday) {
     const t = tpl(todayPlan.template_id)!;
     return { template: t, date: today, label: "Today", sub: programSub(t) };
   }
-  const next = planned.filter((p) => p.planned_on > today && tpl(p.template_id)).sort((a, b) => a.planned_on.localeCompare(b.planned_on))[0];
+  const next = planned.filter((p) => p.planned_on > today && tpl(p.template_id) && !doneEarly(p, workouts, planned)).sort((a, b) => a.planned_on.localeCompare(b.planned_on))[0];
   if (next) {
     const t = tpl(next.template_id)!;
     return { template: t, date: next.planned_on, label: dayWord(next.planned_on, today), sub: programSub(t) };
@@ -119,7 +120,7 @@ export default function Home({ data, onPreview, onPlan, goSettings, onScan, onSt
   const P = plannedWeek.length;
   const D = doneWeek.length;
   const left = Math.max(0, P - D);
-  const stillToCome = plannedWeek.filter((p) => p.planned_on > today || (p.planned_on === today && !doneWeek.some((w) => sameDay(w, today)))).length;
+  const stillToCome = plannedWeek.filter((p) => !doneEarly(p, workouts, planned) && (p.planned_on > today || (p.planned_on === today && !doneWeek.some((w) => sameDay(w, today))))).length;
   const perfectPossible = left <= stillToCome;
   const deload = deloadToday();
   const label = P === 0 ? (D ? `${D} session${D === 1 ? "" : "s"} this week` : "No sessions planned yet")
@@ -135,7 +136,7 @@ export default function Home({ data, onPreview, onPlan, goSettings, onScan, onSt
 
   const hero = heroSession(data, today);
   const doneToday = workouts.filter((w) => sameDay(w, today));
-  const restToday = !planned.some((p) => p.planned_on === today && tpl(p.template_id)) && !doneToday.length;
+  const restToday = !planned.some((p) => p.planned_on === today && tpl(p.template_id) && !doneEarly(p, workouts, planned)) && !doneToday.length;
   const sick = todayMode(workouts);
   // What's different about the next session, shown on its card instead of separate notices
   const cb = comebackNow();
@@ -189,7 +190,7 @@ export default function Home({ data, onPreview, onPlan, goSettings, onScan, onSt
         <div className="wk-row">
           {days.map((d) => {
             const did = workouts.some((w) => sameDay(w, d));
-            const plan = planned.some((p) => p.planned_on === d && tpl(p.template_id));
+            const plan = planned.some((p) => p.planned_on === d && tpl(p.template_id) && !doneEarly(p, workouts, planned));
             const isToday = d === today;
             const dt = new Date(d + "T12:00:00");
             const ill = isSickDay(d) && !did;
