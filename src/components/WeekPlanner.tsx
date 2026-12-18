@@ -58,6 +58,18 @@ function PlanWeek({ data, onClose, onSaved, start, today, nav }: Props & { start
   // Days already gone this week stay as they were; only today onwards can change
   const open = dates.filter((d) => d >= today);
   const isPast = (d: string) => d < today;
+  // What you actually did each day (workouts and cardio), from your log: days gone show this, not the plan
+  const doneOn = (d: string) => workouts.filter((w) => ymd(new Date(w.started_at)) === d);
+  const cardioOn = (d: string) => {
+    const by = new Map<string, number>();
+    for (const x of data.sessions) if (ymd(new Date(x.performed_at)) === d) for (const b of x.blocks) by.set(b.machine, (by.get(b.machine) ?? 0) + b.duration_min);
+    return [...by.entries()].map(([m, min]) => `${PLAN_MACHINE_LABEL[m as PlanMachine] ?? m} ${Math.round(min)} min`);
+  };
+  const doneLine = (d: string) => {
+    const w = doneOn(d), c = cardioOn(d);
+    if (!w.length && !c.length) return null;
+    return [...w.map((x) => x.name), ...c].join(" · ");
+  };
   // Set adjustments for this week only, saved with the plan; your templates stay as they are
   const [weekChanges, setWeekChanges] = useState<TemplateChange[]>(() => {
     const seen = new Set<string>();
@@ -88,6 +100,12 @@ function PlanWeek({ data, onClose, onSaved, start, today, nav }: Props & { start
   const [rows, setRows] = useState<Record<string, Row>>(() => {
     const r: Record<string, Row> = {};
     for (const d of dates) {
+      if (d < today) {
+        // Days gone: what you trained, whatever was planned
+        const w = workouts.find((x) => ymd(new Date(x.started_at)) === d && x.template_id && templates.some((t) => t.id === x.template_id));
+        r[d] = { template_id: w?.template_id ?? null, manual: true };
+        continue;
+      }
       const p = data.planned.find((x) => x.planned_on === d && templates.some((t) => t.id === x.template_id));
       r[d] = { template_id: p?.template_id ?? null, manual: Boolean(p) };
     }
@@ -358,7 +376,6 @@ function PlanWeek({ data, onClose, onSaved, start, today, nav }: Props & { start
             const r = rows[d];
             const past = isPast(d);
             const t = templates.find((x) => x.id === r.template_id) ?? null;
-            const done = workouts.find((w) => w.started_at.slice(0, 10) === d);
             return (
               <div key={d} className={`board-day${t ? " on" : ""}${past ? " past" : ""}${sel === d ? " sel" : ""}${d === today ? " today" : ""}`}
                 onClick={() => setSelDay(d)} role="button" tabIndex={0} aria-pressed={sel === d} aria-label={`${l.top}, ${l.sub}`}
@@ -367,20 +384,25 @@ function PlanWeek({ data, onClose, onSaved, start, today, nav }: Props & { start
                   <strong>{l.top}</strong>
                   <span className="small muted">{l.sub}</span>
                 </div>
-                <select className="input bd-select" value={r.template_id ?? ""} disabled={past} onClick={(e) => e.stopPropagation()} onChange={(e) => { pick(d, e.target.value); setSelDay(d); }} aria-label={`Workout for ${l.top}`}>
-                  <option value="">Rest</option>
-                  {templates.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-                </select>
+                {past ? <p className={`bd-done small${doneLine(d) ? "" : " muted"}`}>{doneLine(d) ? <>Done: {doneLine(d)}</> : "Rest"}</p> : (
+                  <select className="input bd-select" value={r.template_id ?? ""} onClick={(e) => e.stopPropagation()} onChange={(e) => { pick(d, e.target.value); setSelDay(d); }} aria-label={`Workout for ${l.top}`}>
+                    <option value="">Rest</option>
+                    {templates.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                  </select>
+                )}
                 {t ? (
                   <ul className="bd-ex">
                     {t.exercises.slice(0, 6).map((te, i) => <li key={i}><span>{exMap.get(te.exercise_id)?.name ?? "Exercise"}</span><span className="num muted">{te.sets}×</span></li>)}
                     {t.exercises.length > 6 && <li className="muted">+{t.exercises.length - 6} more</li>}
                   </ul>
-                ) : <p className="bd-rest muted small">{past && done ? `Done: ${done.name}` : "Rest"}</p>}
-                <div className="bd-cardio" onClick={(e) => e.stopPropagation()}>
-                  {cardio[d].map((c, i) => cardioItem(d, i, c, l.top, past))}
-                  {!past && <button type="button" className="link small" onClick={() => addCardio(d)}>+ Cardio</button>}
-                </div>
+                ) : past ? null : <p className="bd-rest muted small">Rest</p>}
+                {!past && (
+                  <div className="bd-cardio" onClick={(e) => e.stopPropagation()}>
+                    {d === today && doneLine(d) && <span className="small muted">Done today: {doneLine(d)}</span>}
+                    {cardio[d].map((c, i) => cardioItem(d, i, c, l.top, past))}
+                    <button type="button" className="link small" onClick={() => addCardio(d)}>+ Cardio</button>
+                  </div>
+                )}
               </div>
             );
           })}
@@ -565,20 +587,27 @@ function PlanWeek({ data, onClose, onSaved, start, today, nav }: Props & { start
           return (
             <div key={d} className={`list-row static plan-row${r.template_id ? " on" : ""}${past ? " past" : ""}`}>
               <button className="plan-day" onClick={() => toggle(d)} aria-pressed={Boolean(r.template_id)} disabled={past}>
-                <span className="plan-check" aria-hidden="true">{r.template_id ? "✓" : ""}</span>
+                <span className="plan-check" aria-hidden="true">{(past ? doneLine(d) : r.template_id) ? "✓" : ""}</span>
                 <span>
                   <strong>{l.top}</strong>
                   <span className="small muted" style={{ display: "block" }}>{l.sub}</span>
                 </span>
               </button>
-              <select className="input plan-select" value={r.template_id ?? ""} disabled={past} onChange={(e) => pick(d, e.target.value)} aria-label={`Workout for ${l.top}`}>
-                <option value="">Rest</option>
-                {templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-              </select>
-              <div className="plan-cardio">
-                {cardio[d].map((c, i) => cardioItem(d, i, c, l.top, past))}
-                {!past && <button type="button" className="link small plan-cardio-add" onClick={() => addCardio(d)}>+ Cardio</button>}
-              </div>
+              {past ? (
+                <span className={`plan-done${doneLine(d) ? "" : " muted"}`}>{doneLine(d) ? <>Done: {doneLine(d)}</> : "Rest"}</span>
+              ) : (
+                <select className="input plan-select" value={r.template_id ?? ""} onChange={(e) => pick(d, e.target.value)} aria-label={`Workout for ${l.top}`}>
+                  <option value="">Rest</option>
+                  {templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                </select>
+              )}
+              {!past && (
+                <div className="plan-cardio">
+                  {d === today && doneLine(d) && <span className="small muted">Done today: {doneLine(d)}</span>}
+                  {cardio[d].map((c, i) => cardioItem(d, i, c, l.top, past))}
+                  <button type="button" className="link small plan-cardio-add" onClick={() => addCardio(d)}>+ Cardio</button>
+                </div>
+              )}
             </div>
           );
         })}
