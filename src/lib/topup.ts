@@ -19,6 +19,22 @@ import type { SoreLevel } from "./soreness";
 export const TOPUP_MUSCLES: Muscle[] = ["back", "hamstrings", "chest", "quads", "shoulders", "glutes", "biceps", "triceps", "calves"];
 export const BUDGET: Record<number, number> = { 30: 10, 45: 14, 60: 18 };
 const PER_MUSCLE_CAP = 8;
+
+/** Common lifts to bring in when your library has nothing for a muscle you haven't already done this week.
+ *  In order of preference; no kettlebells. Added to your library when the top-up is saved. */
+const CATALOG: Partial<Record<Muscle, { name: string; equipment: Exercise["equipment"] }[]>> = {
+  back: [{ name: "Seated Cable Row", equipment: "cable" }, { name: "Chest-Supported Row", equipment: "machine" }, { name: "Single-Arm Dumbbell Row", equipment: "dumbbell" }, { name: "Lat Pulldown", equipment: "cable" }, { name: "Straight-Arm Pulldown", equipment: "cable" }],
+  hamstrings: [{ name: "Lying Leg Curl", equipment: "machine" }, { name: "Seated Leg Curl", equipment: "machine" }, { name: "Romanian Deadlift", equipment: "barbell" }, { name: "Dumbbell Romanian Deadlift", equipment: "dumbbell" }, { name: "Back Extension", equipment: "other" }],
+  glutes: [{ name: "Hip Thrust", equipment: "barbell" }, { name: "Cable Pull-Through", equipment: "cable" }, { name: "Bulgarian Split Squat", equipment: "dumbbell" }, { name: "Hip Abduction", equipment: "machine" }],
+  quads: [{ name: "Hack Squat", equipment: "machine" }, { name: "Leg Extension", equipment: "machine" }, { name: "Goblet Squat", equipment: "dumbbell" }, { name: "Walking Lunge", equipment: "dumbbell" }],
+  chest: [{ name: "Dumbbell Bench Press", equipment: "dumbbell" }, { name: "Incline Dumbbell Press", equipment: "dumbbell" }, { name: "Pec Deck", equipment: "machine" }, { name: "Cable Fly", equipment: "cable" }],
+  shoulders: [{ name: "Machine Shoulder Press", equipment: "machine" }, { name: "Lateral Raise", equipment: "dumbbell" }, { name: "Cable Lateral Raise", equipment: "cable" }, { name: "Rear Delt Fly", equipment: "machine" }],
+  biceps: [{ name: "Cable Curl", equipment: "cable" }, { name: "Incline Dumbbell Curl", equipment: "dumbbell" }, { name: "Preacher Curl", equipment: "machine" }, { name: "EZ-Bar Curl", equipment: "barbell" }],
+  triceps: [{ name: "Cable Pushdown", equipment: "cable" }, { name: "Overhead Cable Extension", equipment: "cable" }, { name: "Skull Crusher", equipment: "barbell" }, { name: "Dumbbell Overhead Extension", equipment: "dumbbell" }],
+  calves: [{ name: "Standing Calf Raise", equipment: "machine" }, { name: "Seated Calf Raise", equipment: "machine" }, { name: "Leg Press Calf Raise", equipment: "machine" }],
+};
+export const NEW_PREFIX = "new:";
+export const isNewId = (id: string) => id.startsWith(NEW_PREFIX);
 const ISOLATION = /curl|raise|fly|flye|extension|kickback|pushdown|push-down|shrug|calf|pullover|crunch|abductor|adductor/i;
 const BIG = /squat|deadlift|rdl|romanian|bench press|overhead press|shoulder press|row|hip thrust|pull-?up|chin/i;
 
@@ -48,7 +64,8 @@ export function weekSets(workouts: Workout[], exercises: Exercise[], from: Date)
   return out;
 }
 
-export interface TopUpItem { exercise: Exercise; te: TemplateExercise; muscle: Muscle; why: string; firstTime: boolean }
+/** `isNew`: not in your library yet (exercise.id starts with "new:"); it's created when you save. */
+export interface TopUpItem { exercise: Exercise; te: TemplateExercise; muscle: Muscle; why: string; firstTime: boolean; isNew: boolean }
 export interface TopUp {
   items: TopUpItem[];
   done: Map<Muscle, number>;
@@ -81,6 +98,10 @@ export function buildTopUp(o: {
     }
   }
   const sore = new Set(TOPUP_MUSCLES.filter((m) => o.ratings.get(m) === "very_sore"));
+  // Lifts already done this week: picked only when nothing else is left
+  const from = weekStart(now);
+  const doneWeek = new Set(o.workouts.filter((w) => new Date(w.started_at) >= from).flatMap((w) => w.sets.map((x) => x.exercise_id)));
+  const names = new Set(o.exercises.map((e) => e.name.trim().toLowerCase()));
   const used = new Set<string>();
   const items: TopUpItem[] = [];
   const noEx = new Set<Muscle>();
@@ -91,7 +112,15 @@ export function buildTopUp(o: {
       .sort((a, b) => gap(b) - gap(a));
     const m = want[0];
     if (!m) break;
-    const cands = o.exercises.filter((e) => e.muscle === m && !e.archived && !used.has(e.id) && (e.equipment !== "bodyweight" || last.has(e.id)));
+    const ok = (e: Exercise) => e.muscle === m && !e.archived && !used.has(e.id) && e.equipment !== "kettlebell" && (e.equipment !== "bodyweight" || last.has(e.id));
+    let cands = o.exercises.filter((e) => ok(e) && !doneWeek.has(e.id));
+    let isNew = false;
+    if (!cands.length) {
+      // Nothing fresh in your library: bring in a common lift you don't have yet
+      const add = (CATALOG[m] ?? []).find((c) => !names.has(c.name.toLowerCase()) && !used.has(NEW_PREFIX + c.name));
+      if (add) { cands = [{ id: NEW_PREFIX + add.name, name: add.name, muscle: m, equipment: add.equipment, notes: null, archived: false, increment_kg: null, secondary: null } as Exercise]; isNew = true; }
+      else cands = o.exercises.filter(ok); // last resort: one you've already done this week
+    }
     if (!cands.length) { noEx.add(m); continue; }
     const firstForMuscle = !items.some((i) => i.muscle === m);
     const score = (e: Exercise) => {
@@ -123,9 +152,11 @@ export function buildTopUp(o: {
     if (credits.length) why += ` Also counts ½ for ${credits.join(", ")}.`;
     if (hours != null && hours < 48) why += ` Trained ${Math.round(hours)} h ago, so keep it honest at RPE 8.`;
     const firstTime = !last.has(ex.id);
+    if (isNew) why += " New to your library, so it isn't a repeat of this week.";
+    else if (doneWeek.has(ex.id)) why += " Already done this week: nothing else for it in your library.";
     if (firstTime) why += " First time: the coach estimates a start from a related lift if it can.";
     items.push({
-      exercise: ex, muscle: m, why, firstTime,
+      exercise: ex, muscle: m, why, firstTime, isNew,
       te: { exercise_id: ex.id, position: 0, sets, rep_min: rep.rep_min, rep_max: rep.rep_max, target_rpe: usual?.target_rpe ?? 8, rest_sec: iso ? 90 : Math.max(o.defaultRest, 120), notes: null, progression: usual?.progression ?? "rep_range", on_stall: usual?.on_stall ?? "preserve", increment_kg: usual?.increment_kg ?? null },
     });
   }

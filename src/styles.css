@@ -2502,3 +2502,4 @@ body.kb-open .live-bar:not(.desk) { display: none; }
 .app.desk .tu-ex { grid-template-columns: 1fr auto; }
 .app.desk .tu-ctl { order: 0; justify-content: flex-end; }
 .app.desk .tu-ex .why { order: 0; }
+.tu-new { display: inline-block; margin-left: 6px; font: 700 0.68rem var(--body); text-transform: uppercase; letter-spacing: 0.05em; padding: 2px 6px; border-radius: 999px; background: color-mix(in srgb, var(--bike) 18%, transparent); color: var(--bike); vertical-align: middle; }

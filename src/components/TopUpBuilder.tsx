@@ -2,11 +2,11 @@ import { useMemo, useState } from "react";
 import type { AppData } from "../App";
 import type { Muscle, Template, TemplateExercise } from "../lib/strength";
 import { MUSCLE_LABEL, muscleCredit } from "../lib/strength";
-import { saveTemplate } from "../lib/strengthData";
+import { saveExercise, saveTemplate } from "../lib/strengthData";
 import { latestPhase } from "../lib/readiness";
 import { setTarget, ymd } from "../lib/schedule";
 import { ratingsOn, useSoreness } from "../lib/soreness";
-import { BUDGET, TOPUP_MUSCLES, buildTopUp, weekStart } from "../lib/topup";
+import { BUDGET, TOPUP_MUSCLES, buildTopUp, isNewId, weekStart } from "../lib/topup";
 import { useDesktop } from "../lib/desktop";
 import ExercisePicker from "./ExercisePicker";
 
@@ -33,7 +33,8 @@ export default function TopUpBuilder({ data, onClose, onSaved, onCreatedExercise
   const [swapFor, setSwapFor] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const exMap = new Map(exercises.map((e) => [e.id, e]));
+  // Your library plus any new lifts the builder suggests (created when you save)
+  const exMap = new Map([...exercises, ...plan.items.filter((i) => i.isNew).map((i) => i.exercise)].map((e) => [e.id, e]));
   const whyOf = new Map(plan.items.map((i) => [i.exercise.id, i.why]));
 
   // What the current list adds, per muscle
@@ -50,7 +51,20 @@ export default function TopUpBuilder({ data, onClose, onSaved, onCreatedExercise
   async function save(start: boolean) {
     setBusy(true); setError(null);
     try {
-      const exs = items.map((te, i) => ({ ...te, position: i }));
+      // Create the new lifts first, then point the template at them
+      const exs: TemplateExercise[] = [];
+      let created = false;
+      for (const [i, te] of items.entries()) {
+        let id = te.exercise_id;
+        if (isNewId(id)) {
+          const ex = exMap.get(id)!;
+          const existing = exercises.find((e) => e.name.trim().toLowerCase() === ex.name.toLowerCase());
+          id = existing ? existing.id : (await saveExercise({ name: ex.name, muscle: ex.muscle, equipment: ex.equipment })).id;
+          created = created || !existing;
+        }
+        exs.push({ ...te, exercise_id: id, position: i });
+      }
+      if (created) onCreatedExercise();
       const notes = `Built from this week's gaps (${dayName(from)} – ${dayName(today)}).`;
       const id = await saveTemplate({ name, notes, exercises: exs, kind: "strength" });
       onSaved({ id, name, notes, position: templates.length, exercises: exs, kind: "strength" }, start);
@@ -115,11 +129,11 @@ export default function TopUpBuilder({ data, onClose, onSaved, onCreatedExercise
             ) : items.map((te, i) => {
               const ex = exMap.get(te.exercise_id);
               const why = whyOf.get(te.exercise_id) ?? (ex ? `Swapped in · ${MUSCLE_LABEL[ex.muscle]}` : "");
-              const first = ex ? !workouts.some((w) => w.sets.some((s) => s.exercise_id === ex.id)) : false;
+              const first = ex && !isNewId(ex.id) ? !workouts.some((w) => w.sets.some((s) => s.exercise_id === ex.id)) : false;
               return (
                 <div key={i} className="tu-ex">
                   <span>
-                    <strong>{ex?.name ?? "Exercise"}</strong>{ex && <span className="small muted"> · {MUSCLE_LABEL[ex.muscle]}</span>}
+                    <strong>{ex?.name ?? "Exercise"}</strong>{ex && <span className="small muted"> · {MUSCLE_LABEL[ex.muscle]}</span>}{isNewId(te.exercise_id) && <span className="tu-new">New</span>}
                     <br /><span className="small">{te.sets} sets · {te.rep_min}–{te.rep_max} reps @ RPE {te.target_rpe ?? 8}</span>
                   </span>
                   <span className="tu-ctl">

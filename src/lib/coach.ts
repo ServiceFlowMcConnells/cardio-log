@@ -151,10 +151,15 @@ const incline = (n: string) => /incline/i.test(n);
 const singleArm = (n: string) => /single[- ]?(arm|leg)|one[- ]?(arm|leg)|unilateral|bulgarian|split squat|lunge/i.test(n);
 
 /** Multiplier from one exercise's estimated 1RM to another's, or null when they're too different to convert
- *  (different main muscle, bodyweight, or one side vs both on a lower-body lift). Includes a 10% safety margin when
+ *  (different main muscle, bodyweight, one side vs both on a lower-body lift, or a big lift vs an isolation lift). Includes a 10% safety margin when
  *  the implement or the angle changes. */
+const ISO_LIFT = /curl|raise|fly|flye|extension|kickback|pushdown|push-down|shrug|calf|pullover|abductor|adductor|pec deck/i;
+const isoLift = (e: Exercise) => ISO_LIFT.test(e.name) && !/romanian|stiff|split squat|back extension/i.test(e.name);
+
 export function swapRatio(from: Exercise, to: Exercise): number | null {
   if (from.muscle !== to.muscle) return null;
+  // A big lift and an isolation lift (RDL vs leg curl) are too different to convert
+  if (isoLift(from) !== isoLift(to)) return null;
   const a = IMPLEMENT[from.equipment], b = IMPLEMENT[to.equipment];
   if (a == null || b == null) return null;
   if (singleArm(from.name) !== singleArm(to.name)) return null;
