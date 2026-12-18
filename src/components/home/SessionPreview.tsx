@@ -1,7 +1,8 @@
 import { useState } from "react";
 import type { AppData } from "../../App";
 import type { Template } from "../../lib/strength";
-import { MUSCLE_LABEL } from "../../lib/strength";
+import { MUSCLE_LABEL, fmtKg } from "../../lib/strength";
+import type { Prescription } from "../../lib/coach";
 import { STATUS_LABEL, STATUS_TONE, coachExercise, deloadActive } from "../../lib/coach";
 import { adjustmentFor, latestPhase, lowReadinessCount, todaysCheckin } from "../../lib/readiness";
 import { plannedTemplate, ymd } from "../../lib/schedule";
@@ -107,6 +108,10 @@ export default function SessionPreview({ data, hero, onStart, onClose, onCreated
             { sets: te.sets, rep_min: te.rep_min, rep_max: te.rep_max, target_rpe: te.target_rpe, progression: te.progression, on_stall: te.on_stall, increment_kg: te.increment_kg },
             workouts, templates, nowIso, swapped ? { ...exOpts, swapFrom: { id: orig.exercise_id, exercise: exMap.get(orig.exercise_id) } } : exOpts);
           const sore = levelFor(ex, ratings);
+          // The same exercise without the muscle rating, to say exactly what the rating changed
+          const prBase = sore && sore.level !== "normal" ? coachExercise(ex, te.exercise_id,
+            { sets: te.sets, rep_min: te.rep_min, rep_max: te.rep_max, target_rpe: te.target_rpe, progression: te.progression, on_stall: te.on_stall, increment_kg: te.increment_kg },
+            workouts, templates, nowIso, swapped ? { ...opts, swapFrom: { id: orig.exercise_id, exercise: exMap.get(orig.exercise_id) } } : opts) : null;
           const soreChip = sore && sore.level !== "normal" ? sore : null;
           const alt = soreChip?.level === "very_sore" && !swapped ? lowStretchSwap(ex, exercises, t.exercises.map((x) => x.exercise_id), lastDone) : null;
           const delta = tw.sets[orig.exercise_id] ?? 0;
@@ -122,12 +127,12 @@ export default function SessionPreview({ data, hero, onStart, onClose, onCreated
                 <span><strong>{ex?.name ?? "Exercise"}</strong>{ex && <span className="small muted"> · {MUSCLE_LABEL[ex.muscle]}</span>}</span>
                 {swapped && <span className="small pv-swapped">Swapped from {exMap.get(orig.exercise_id)?.name ?? "the plan"}</span>}
                 <span className="pv-target">
-                  {pr?.weight != null ? pr.headline : `${te.sets} × ${reps(te.rep_min, te.rep_max)}${te.target_rpe != null ? ` @ RPE ${te.target_rpe}` : ""}`}
+                  {pr?.weight != null ? targetLine(pr) : `${te.sets} sets · ${reps(te.rep_min, te.rep_max)} reps${te.target_rpe != null ? ` @ RPE ${te.target_rpe}` : ""}`}
                   {soreChip
                     ? <span className={`chip-s ${soreChip.level}`}>{MUSCLE_LABEL[soreChip.muscle]} {SORE_LABEL[soreChip.level].toLowerCase()}</span>
                     : pr && pr.status !== "build_reps" && pr.status !== "new" && pr.status !== "swap" && <span className={`coach-chip tone-${STATUS_TONE[pr.status]}`} style={{ marginLeft: 6 }}>{STATUS_LABEL[pr.status]}</span>}
                 </span>
-                {exAdj?.note && <span className="pv-why">{exAdj.note}{pr && pr.sets !== te.sets ? ` ${pr.sets} set${pr.sets === 1 ? "" : "s"} today.` : ""}</span>}
+                {soreChip && pr && prBase && <span className="pv-why">{soreChange(soreChip.level, MUSCLE_LABEL[soreChip.muscle], prBase, pr)}</span>}
                 {alt && !desktop && (
                   <span className="pv-alt"><span>Less stretch on the {MUSCLE_LABEL[alt.muscle].toLowerCase()}: <b>{alt.name}</b></span><button className="link small" onClick={() => update((c) => ({ ...c, swaps: { ...c.swaps, [orig.exercise_id]: alt.id } }))}>Swap</button></span>
                 )}
@@ -136,9 +141,10 @@ export default function SessionPreview({ data, hero, onStart, onClose, onCreated
               {!desktop && <div className="pv-row-ctl">
                 <span className="bd-sets">
                   <button className="icon-btn" disabled={te.sets <= 1} aria-label={`One set fewer of ${ex?.name ?? "this exercise"} today`} onClick={() => setDelta(-1)}>−</button>
-                  <span className="num">{te.sets}</span>
+                  <span className="num">{pr?.sets ?? te.sets}</span>
                   <button className="icon-btn" disabled={te.sets >= 10} aria-label={`One more set of ${ex?.name ?? "this exercise"} today`} onClick={() => setDelta(1)}>+</button>
                 </span>
+                {pr && prBase && pr.sets !== prBase.sets && <span className="small muted">of {prBase.sets} without the rating</span>}
                 {delta !== 0 && <span className="small pv-delta">{delta > 0 ? `+${delta}` : delta} set{Math.abs(delta) === 1 ? "" : "s"}</span>}
                 <button className="link small" onClick={() => setSwapFor(orig.exercise_id)}>{swapped ? "Change swap" : "Swap"}</button>
                 {swapped && <button className="link small" onClick={() => update((c) => { const swaps = { ...c.swaps }; delete swaps[orig.exercise_id]; return { ...c, swaps }; })}>Undo swap</button>}
@@ -168,4 +174,28 @@ export default function SessionPreview({ data, hero, onStart, onClose, onCreated
       </div>
     </div>
   );
+}
+
+/** One format for every exercise: "3 sets · 80 kg × 10, 9, 8 @ RPE 8" or "2 sets · 45 kg × 10 each @ RPE 7". */
+function targetLine(pr: Prescription): string {
+  const rpe = pr.rpe != null ? ` @ RPE ${pr.rpe}` : "";
+  const n = `${pr.sets} set${pr.sets === 1 ? "" : "s"}`;
+  if (pr.weights && new Set(pr.weights).size > 1) return `${n} · ${pr.headline}`;
+  const same = pr.reps.length > 0 && pr.reps.every((x) => x === pr.reps[0]);
+  const reps = same ? `${pr.reps[0]}${pr.reps.length > 1 ? " each" : ""}` : pr.reps.join(", ");
+  return `${n} · ${pr.weight != null ? `${fmtKg(pr.weight)} kg × ` : ""}${reps}${rpe}`;
+}
+
+/** What a muscle rating actually changed, e.g. "Very sore chest: 3 → 2 sets, 85 → 80 kg, RPE 8 → 7." */
+function soreChange(level: SoreLevel, muscle: string, base: Prescription, now: Prescription): string {
+  const what = `${SORE_LABEL[level]} ${muscle.toLowerCase()}`;
+  const bits: string[] = [];
+  if (now.sets !== base.sets) bits.push(`${base.sets} → ${now.sets} sets`);
+  if (base.weight != null && now.weight != null && now.weight !== base.weight) bits.push(`${fmtKg(base.weight)} → ${fmtKg(now.weight)} kg`);
+  else if ((level === "very_sore") && base.weight != null && now.weight === base.weight) bits.push("same weight (5% is less than one weight step here)");
+  if (base.rpe != null && now.rpe != null && now.rpe !== base.rpe) bits.push(`RPE ${base.rpe} → ${now.rpe}`);
+  if (level === "fresh") return bits.length ? `${what}: ${bits.join(", ")}.` : `${what}: nothing held back today.`;
+  if (base.sets <= 2 && now.sets === base.sets) bits.unshift(`stays at ${now.sets} sets (the minimum)`);
+  const tail = level === "very_sore" ? " Training through soreness is fine; it usually eases once you're warm." : level === "sore" ? " No increase today." : "";
+  return `${what}: ${bits.length ? bits.join(", ") : "no change needed"}.${tail}`;
 }

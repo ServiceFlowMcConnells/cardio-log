@@ -113,10 +113,10 @@ export function soreAdjust(base: Adjustment | null, ex: Pick<Exercise, "name" | 
   } else if (hit.level === "sore") {
     setDelta = -1; hold = true;
     if (ctx.cautious) factor = 0.975;
-    note = `Sore ${m}: one set fewer${factor < 1 ? ", load eased 2.5%" : ""}, stop at your target RPE.`;
+    note = `Sore ${m}: one set fewer (never under 2), no increase today${factor < 1 ? ", load eased 2.5% where the weight steps allow" : ""}, stop at your target RPE.`;
   } else if (hit.level === "very_sore") {
     setDelta = plannedSets >= 4 ? -2 : -1; hold = true; factor = 0.95; rpeOffset = -1;
-    note = `Very sore ${m}: ${setDelta === -2 ? "two sets" : "one set"} fewer, −5% load, RPE 1 lower. Training through soreness is fine; it usually eases once you're warm.`;
+    note = `Very sore ${m}: ${setDelta === -2 ? "two sets" : "one set"} fewer (never under 2), 5% lighter where the weight steps allow, RPE 1 lower. Training through soreness is fine; it usually eases once you're warm.`;
   }
   if (hit.level === "normal") return base ? r : null;
   if (hit.level === "fresh" && !setDelta) return base ? r : null;
