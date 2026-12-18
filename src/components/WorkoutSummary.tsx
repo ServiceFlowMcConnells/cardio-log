@@ -8,6 +8,9 @@ import { BAND_LABEL, adjustmentFor, bandFor, latestPhase, lowReadinessCount } fr
 import { STATUS_LABEL, STATUS_TONE, coachExercise, deloadActive, incrementFor, rangePicker, verdict, type Prescription } from "../lib/coach";
 import { clearChoice, saveChoice, useChoices, type CoachChoice } from "../lib/coachChoices";
 import { useState } from "react";
+import { sorePatterns, useSoreness } from "../lib/soreness";
+import { MUSCLE_LABEL } from "../lib/strength";
+import { ymd } from "../lib/schedule";
 
 interface Props {
   workoutId: string;
@@ -88,6 +91,8 @@ export default function WorkoutSummary({ workoutId, data, onDone, onEdit }: Prop
           ? `Compared with ${c.previous.name} on ${formatDay(new Date(c.previous.started_at))}. Intensity uses your best estimated 1RM going into this workout, so both sessions are measured the same way.`
           : "First time logging this workout. Next time you'll see volume and intensity against this one."}
       </p>
+
+      <SorePattern w={w} data={data} />
 
       {!(tpl?.kind === "conditioning" || w.circuit_result) && (
         <NextReview w={w} items={c.exercises.map((e) => {
@@ -248,5 +253,40 @@ function ReviewRow({ w, r, choice }: { w: Workout; r: ReviewItem & { next: Presc
       )}
       {err && <p className="small error">{err}</p>}
     </div>
+  );
+}
+
+/** A muscle rated very sore before most recent sessions of this workout: soreness normally fades as you repeat a
+ *  routine, so this points at too much work (often in the session before) for what you're recovering from. */
+function SorePattern({ w, data }: { w: Workout; data: AppData }) {
+  useSoreness();
+  const [hidden, setHidden] = useState<string[]>(() => { try { return JSON.parse(localStorage.getItem("rlntls.soreDismiss") ?? "[]") as string[]; } catch { return []; } });
+  if (!w.template_id) return null;
+  const sessions = data.workouts.filter((x) => x.template_id === w.template_id && x.started_at <= w.started_at).sort((a, b) => b.started_at.localeCompare(a.started_at));
+  const days = [...new Set(sessions.map((x) => ymd(new Date(x.started_at))))];
+  const pats = sorePatterns(w.template_id, days).filter((p) => !hidden.includes(`${w.template_id}:${p.muscle}:${days[0]}`));
+  if (!pats.length) return null;
+  const name = w.name;
+  // What came before each of those sessions (within 4 days), if it's always the same workout
+  const before = sessions.slice(0, 4).map((s) => data.workouts.filter((x) => x.started_at < s.started_at && new Date(s.started_at).getTime() - new Date(x.started_at).getTime() < 4 * 86400000 && x.template_id !== w.template_id).sort((a, b) => b.started_at.localeCompare(a.started_at))[0]).filter(Boolean);
+  const prevName = before.length >= 3 && before.every((b) => b!.name === before[0]!.name) ? before[0]!.name : null;
+  const dismiss = (key: string) => { const n = [...hidden, key].slice(-40); setHidden(n); try { localStorage.setItem("rlntls.soreDismiss", JSON.stringify(n)); } catch { /* private mode */ } };
+  return (
+    <>
+      {pats.map((p) => {
+        const m = MUSCLE_LABEL[p.muscle];
+        const key = `${w.template_id}:${p.muscle}:${days[0]}`;
+        return (
+          <section key={p.muscle} className="section panel grid sp-card">
+            <h2>Soreness pattern</h2>
+            <p className="sp-flag"><b>{m} has been very sore before {p.times} of your last {p.of} {name} sessions</b>{prevName ? `, each time after ${prevName}` : ""}.</p>
+            <p className="small muted" style={{ margin: 0 }}>
+              Soreness usually fades as you get used to a routine, so this suggests {prevName ? `${prevName}'s ${m.toLowerCase()} work` : `your ${m.toLowerCase()} work`} is more than you're recovering from right now. Options: one set fewer of the hardest {m.toLowerCase()} exercise, swap it for a machine or cable variation with less stretch, or put more time between the two sessions.
+            </p>
+            <button className="link small" style={{ justifySelf: "start" }} onClick={() => dismiss(key)}>Dismiss</button>
+          </section>
+        );
+      })}
+    </>
   );
 }

@@ -39,11 +39,12 @@ export const outsideDeloads = (ws: Workout[]) => ws.filter((w) => !isDeloadAt(w.
 
 const DAY = 86400000;
 
-export type CoachStatus = "new" | "build_reps" | "add_weight" | "add_set" | "consolidate" | "reset" | "protect" | "recover" | "deload" | "easy" | "readiness_hold" | "comeback" | "block" | "retry" | "choice" | "swap";
+export type CoachStatus = "new" | "build_reps" | "add_weight" | "add_set" | "consolidate" | "reset" | "protect" | "recover" | "deload" | "easy" | "readiness_hold" | "comeback" | "block" | "retry" | "choice" | "swap" | "sore_hold";
 
 export const STATUS_LABEL: Record<CoachStatus, string> = {
   new: "Starting point",
   swap: "From swap",
+  sore_hold: "Eased for soreness",
   build_reps: "Build reps",
   add_weight: "Add weight",
   add_set: "Add a set",
@@ -62,7 +63,7 @@ export const STATUS_LABEL: Record<CoachStatus, string> = {
 // Tone for the status chip
 export const STATUS_TONE: Record<CoachStatus, "good" | "neutral" | "warn" | "bad"> = {
   new: "neutral", build_reps: "good", add_weight: "good", add_set: "neutral", consolidate: "neutral", reset: "warn",
-  protect: "bad", recover: "warn", deload: "warn", easy: "warn", readiness_hold: "warn", comeback: "warn", block: "good", retry: "warn", choice: "neutral", swap: "neutral",
+  protect: "bad", recover: "warn", deload: "warn", easy: "warn", readiness_hold: "warn", comeback: "warn", block: "good", retry: "warn", choice: "neutral", swap: "neutral", sore_hold: "warn",
 };
 
 export type Progression = "rep_range" | "fixed";
@@ -597,10 +598,10 @@ export function coachExercise(
         beat = beyond >= 1 ? ` You went past the top of the range${jump > inc ? ", so the jump is bigger" : ""}.` : jump > inc ? " It was comfortably under target RPE, so the jump is bigger." : "";
       }
       if (holdForReadiness) {
-        status = "readiness_hold";
+        status = adj?.soreHold ? "sore_hold" : "readiness_hold";
         weight = last.top;
         reps = lastReps;
-        why = `You've earned +${fmtKg(jump)} kg, but readiness is down today. Repeat last time; the increase waits for a better day.`;
+        why = adj?.soreHold ? `You've earned +${fmtKg(jump)} kg, but this muscle is sore today. Repeat last time; the increase waits for a fresher day.` : `You've earned +${fmtKg(jump)} kg, but readiness is down today. Repeat last time; the increase waits for a better day.`;
       } else {
         status = "add_weight";
         weight = last.top + jump;
@@ -618,10 +619,10 @@ export function coachExercise(
         ? `Every set hit ${plan.rep_max}, but averaging RPE ${Math.round(avgRpe * 10) / 10} against a target of ${target}. Repeat ${fmtKg(last.top)} kg × ${last.topReps.join(", ")} until it averages RPE ${target + rpeBand} or easier, then the weight goes up.`
         : `Last time averaged RPE ${Math.round(avgRpe * 10) / 10} (up to ${maxRpe}), above your target of ${target}. Repeat ${fmtKg(last.top)} kg × ${last.topReps.join(", ")} and stop at RPE ${target}. Owning the weight comes before adding reps.`;
     } else if (holdForReadiness) {
-      status = "readiness_hold";
+      status = adj?.soreHold ? "sore_hold" : "readiness_hold";
       weight = last.top;
       reps = lastReps;
-      why = "Readiness is down, so repeat last time rather than chase a rep. Matching it on a rough day still counts.";
+      why = adj?.soreHold ? "Sore today, so repeat last time rather than chase a rep." : "Readiness is down, so repeat last time rather than chase a rep. Matching it on a rough day still counts.";
     } else {
       status = "build_reps";
       weight = last.top;
@@ -695,13 +696,15 @@ export function coachExercise(
   if (adj && adj.loadFactor < 1 && weight != null && status !== "deload" && status !== "easy" && status !== "recover" && status !== "comeback") {
     const scaled = roundTo(weight * adj.loadFactor, inc, "nearest");
     if (scaled < weight) {
-      why += ` Readiness: ${fmtKg(weight)} → ${fmtKg(scaled)} kg today${weights ? " (the other sets scale the same)" : ""}.`;
+      why += ` ${adj.note ? (adj.band === "ready" || adj.band === "primed" ? "Soreness" : "Readiness and soreness") : "Readiness"}: ${fmtKg(weight)} → ${fmtKg(scaled)} kg today${weights ? " (the other sets scale the same)" : ""}.`;
       weight = scaled;
       if (weights) weights = weights.map((w) => roundTo(w * adj.loadFactor, inc, "nearest"));
     } else {
       why += " Readiness is down; the weight jump is too big to trim, so keep it and stop a rep earlier.";
     }
   }
+
+  if (adj?.note) why += ` ${adj.note}`;
 
   const headline = weights && new Set(weights).size > 1
     ? `${groupedText(weights, reps)}${rpe != null ? ` @ RPE ${rpe}` : ""}`

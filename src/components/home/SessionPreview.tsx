@@ -9,6 +9,7 @@ import { useDesktop } from "../../lib/desktop";
 import type { Tweaks } from "../../lib/tweaks";
 import { NO_TWEAKS, applyTweaks, estimateMinutes, hasTweaks, loadTweaks, saveTweaks } from "../../lib/tweaks";
 import ExercisePicker from "../ExercisePicker";
+import { SORE_LABEL, SORE_LEVELS, levelFor, lowStretchSwap, rateMuscle, ratingsOn, sessionMuscles, soreAdjust, soreContextFor, useSoreness, type SoreLevel } from "../../lib/soreness";
 import type { HeroSession } from "./Home";
 
 /** The session before you start it: each exercise with the coach's target, and tweaks for this day only. */
@@ -27,6 +28,16 @@ export default function SessionPreview({ data, hero, onStart, onClose, onCreated
   const scan = todaysCheckin(checkins);
   const opts = { formula: settings.e1rm_formula, inc: settings.weight_increment, adj: isToday && scan ? adjustmentFor(scan) : null, deload: deloadActive(settings.deload_until), phase: latestPhase(checkins), lowRun: lowReadinessCount(checkins) };
   const nowIso = new Date().toISOString();
+  // Pre-workout muscle check (today's session only)
+  useSoreness();
+  const today = ymd(new Date());
+  const ratings = isToday ? ratingsOn(today) : new Map();
+  const muscles = sessionMuscles(t.exercises.map((x) => exMap.get(x.exercise_id)));
+  const soreCtx = soreContextFor(data.nutrition, opts.phase, today);
+  const [rateErr, setRateErr] = useState<string | null>(null);
+  const rate = (m: (typeof muscles)[number], level: SoreLevel) => { setRateErr(null); rateMuscle(today, m, level, hero.template.id).catch(() => setRateErr("Couldn't save that rating. Check your connection.")); };
+  const lastDone = (id: string) => workouts.find((w) => w.sets.some((x) => x.exercise_id === id))?.started_at ?? "";
+  const anySore = [...ratings.values()].some((l) => l !== "normal");
   const reps = (a: number, b: number) => (a === b ? `${a}` : `${a}–${b}`);
   const rest = (s: number | null) => { const v = s ?? settings.default_rest_sec; return `${Math.floor(v / 60)}:${String(v % 60).padStart(2, "0")}`; };
 
@@ -64,14 +75,40 @@ export default function SessionPreview({ data, hero, onStart, onClose, onCreated
         </div>
       </div>
 
+      {isToday && !desktop && muscles.length > 0 && (
+        <section className="sc" aria-label="How do these muscles feel?">
+          <h2>How do these muscles feel?</h2>
+          <p className="sc-sub">Only what today's session trains. Leave as Normal if unsure.</p>
+          {muscles.map((m) => {
+            const cur = (ratings.get(m) as SoreLevel | undefined) ?? "normal";
+            return (
+              <div key={m} className="sc-row">
+                <b>{MUSCLE_LABEL[m]}</b>
+                <div className="sc-opts" role="radiogroup" aria-label={MUSCLE_LABEL[m]}>
+                  {SORE_LEVELS.map((l) => <button key={l} type="button" role="radio" aria-checked={cur === l} className={`${l}${cur === l ? " on" : ""}`} onClick={() => rate(m, l)}>{SORE_LABEL[l]}</button>)}
+                </div>
+              </div>
+            );
+          })}
+          {soreCtx.why && <p className="sc-phase">{soreCtx.why}</p>}
+          {rateErr && <p className="small error" style={{ margin: 0 }}>{rateErr}</p>}
+        </section>
+      )}
+
       <ol className="preview-list">
         {t.exercises.map((te, i) => {
           const orig = base.exercises[i];
           const swapped = tw.swaps[orig.exercise_id];
           const ex = exMap.get(te.exercise_id);
+          const first = ex ? t.exercises.findIndex((x) => exMap.get(x.exercise_id)?.muscle === ex.muscle) === i : false;
+          const exAdj = soreAdjust(opts.adj, ex, ratings, te.sets, soreCtx, first);
+          const exOpts = { ...opts, adj: exAdj };
           const pr = coachExercise(ex, te.exercise_id,
             { sets: te.sets, rep_min: te.rep_min, rep_max: te.rep_max, target_rpe: te.target_rpe, progression: te.progression, on_stall: te.on_stall, increment_kg: te.increment_kg },
-            workouts, templates, nowIso, swapped ? { ...opts, swapFrom: { id: orig.exercise_id, exercise: exMap.get(orig.exercise_id) } } : opts);
+            workouts, templates, nowIso, swapped ? { ...exOpts, swapFrom: { id: orig.exercise_id, exercise: exMap.get(orig.exercise_id) } } : exOpts);
+          const sore = levelFor(ex, ratings);
+          const soreChip = sore && sore.level !== "normal" ? sore : null;
+          const alt = soreChip?.level === "very_sore" && !swapped ? lowStretchSwap(ex, exercises, t.exercises.map((x) => x.exercise_id), lastDone) : null;
           const delta = tw.sets[orig.exercise_id] ?? 0;
           const setDelta = (d: number) => update((c) => {
             const v = (c.sets[orig.exercise_id] ?? 0) + d;
@@ -86,8 +123,14 @@ export default function SessionPreview({ data, hero, onStart, onClose, onCreated
                 {swapped && <span className="small pv-swapped">Swapped from {exMap.get(orig.exercise_id)?.name ?? "the plan"}</span>}
                 <span className="pv-target">
                   {pr?.weight != null ? pr.headline : `${te.sets} × ${reps(te.rep_min, te.rep_max)}${te.target_rpe != null ? ` @ RPE ${te.target_rpe}` : ""}`}
-                  {pr && pr.status !== "build_reps" && pr.status !== "new" && pr.status !== "swap" && <span className={`coach-chip tone-${STATUS_TONE[pr.status]}`} style={{ marginLeft: 6 }}>{STATUS_LABEL[pr.status]}</span>}
+                  {soreChip
+                    ? <span className={`chip-s ${soreChip.level}`}>{MUSCLE_LABEL[soreChip.muscle]} {SORE_LABEL[soreChip.level].toLowerCase()}</span>
+                    : pr && pr.status !== "build_reps" && pr.status !== "new" && pr.status !== "swap" && <span className={`coach-chip tone-${STATUS_TONE[pr.status]}`} style={{ marginLeft: 6 }}>{STATUS_LABEL[pr.status]}</span>}
                 </span>
+                {exAdj?.note && <span className="pv-why">{exAdj.note}{pr && pr.sets !== te.sets ? ` ${pr.sets} set${pr.sets === 1 ? "" : "s"} today.` : ""}</span>}
+                {alt && !desktop && (
+                  <span className="pv-alt"><span>Less stretch on the {MUSCLE_LABEL[alt.muscle].toLowerCase()}: <b>{alt.name}</b></span><button className="link small" onClick={() => update((c) => ({ ...c, swaps: { ...c.swaps, [orig.exercise_id]: alt.id } }))}>Swap</button></span>
+                )}
                 <span className="small muted">Reps {reps(te.rep_min, te.rep_max)} · RPE {te.target_rpe ?? "–"} · rest {rest(te.rest_sec)}</span>
               </div>
               {!desktop && <div className="pv-row-ctl">
@@ -116,7 +159,7 @@ export default function SessionPreview({ data, hero, onStart, onClose, onCreated
           <p className="small muted" style={{ margin: 0 }}>Tweak and start it from your phone.</p>
         ) : isToday ? (
           <>
-            <span className="small muted">{scan ? "Loads adjusted for today's readiness" : "A readiness scan runs first"}</span>
+            <span className="small muted">{anySore ? `Adjusted for how your muscles feel${scan ? " and today's readiness" : ""}` : scan ? "Loads adjusted for today's readiness" : "A readiness scan runs first"}</span>
             <button className="btn primary block" onClick={() => onStart(t)}>Start</button>
           </>
         ) : (

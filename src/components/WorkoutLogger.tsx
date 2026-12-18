@@ -1,3 +1,5 @@
+import { ratingsOn, soreAdjust, soreContextFor, useSoreness } from "../lib/soreness";
+import { ymd } from "../lib/schedule";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { AppData } from "../App";
 import type { CircuitFormat, Equipment, SetType, Template, WSet, Workout } from "../lib/strength";
@@ -178,10 +180,17 @@ export default function WorkoutLogger({ workout, template, data, onClose, onSave
     // Sets per exercise come from the coach (readiness, protect and deload can trim them)
     const adj0 = checkin ? adjustmentFor(checkin) : null;
     const start = new Date().toISOString();
-    const d = fromTemplate(template, checkin, (te) =>
-      coachExercise(exercises.find((e) => e.id === te.exercise_id), te.exercise_id,
+    // Pre-workout muscle ratings from the preview trim or add sets per exercise
+    const ratings0 = ratingsOn(ymd(new Date(start)));
+    const ctx0 = soreContextFor(data.nutrition, latestPhase(data.checkins), ymd(new Date(start)));
+    const tEx = template?.exercises ?? [];
+    const d = fromTemplate(template, checkin, (te) => {
+      const ex = exercises.find((e) => e.id === te.exercise_id);
+      const first = ex ? tEx.findIndex((x) => exercises.find((e) => e.id === x.exercise_id)?.muscle === ex.muscle) === tEx.indexOf(te) : false;
+      return coachExercise(ex, te.exercise_id,
         planOf(te),
-        workouts, templates, start, { formula: settings.e1rm_formula, inc: settings.weight_increment, adj: adj0, deload: deloadActive(settings.deload_until), phase: latestPhase(data.checkins), lowRun: lowReadinessCount(data.checkins) })?.sets ?? te.sets);
+        workouts, templates, start, { formula: settings.e1rm_formula, inc: settings.weight_increment, adj: soreAdjust(adj0, ex, ratings0, te.sets, ctx0, first), deload: deloadActive(settings.deload_until), phase: latestPhase(data.checkins), lowRun: lowReadinessCount(data.checkins) })?.sets ?? te.sets;
+    });
     const ps = programStepFor(template, data);
     return ps ? { ...d, program_id: ps.programId, program_step: ps.step } : d;
   });
@@ -211,6 +220,9 @@ export default function WorkoutLogger({ workout, template, data, onClose, onSave
   const planAdj: Adjustment | null = draft.checkinScore != null ? adjustmentFor({ score: draft.checkinScore, soreness: draft.checkinSoreness ?? 3 }) : null;
   const adj: Adjustment | null = draft.useAdj && !isEdit ? planAdj : null;
   const deload = deloadActive(settings.deload_until);
+  useSoreness();
+  const soreRatings = isEdit ? new Map() : ratingsOn(ymd(new Date(draft.started_at)));
+  const soreCtx = soreContextFor(data.nutrition, latestPhase(data.checkins), ymd(new Date(draft.started_at)));
   useEffect(() => {
     if (isEdit) return;
     const t = setInterval(() => setNow(Date.now()), 1000);
@@ -240,6 +252,9 @@ export default function WorkoutLogger({ workout, template, data, onClose, onSave
 
   /** The coach's prescription for an exercise, with or without today's readiness. */
   function prescribe(ex: LExercise, withAdj: Adjustment | null = adj): Prescription | null {
+    const e = exMap.get(ex.exercise_id);
+    const first = e ? draft.exercises.find((x) => exMap.get(x.exercise_id)?.muscle === e.muscle)?.key === ex.key : false;
+    withAdj = soreAdjust(withAdj, e, soreRatings, ex.plan?.sets ?? ex.sets.length, soreCtx, first);
     const plan = ex.plan ? { sets: ex.plan.sets, rep_min: ex.plan.rep_min, rep_max: ex.plan.rep_max, target_rpe: ex.plan.target_rpe, progression: ex.plan.progression, on_stall: ex.plan.on_stall, increment_kg: ex.plan.increment_kg } : null;
     return coachExercise(exMap.get(ex.exercise_id), ex.exercise_id, plan, workouts, templates, draft.started_at,
       { formula, inc, adj: withAdj, deload, excludeId: draft.id, phase: latestPhase(data.checkins), lowRun: lowReadinessCount(data.checkins), swapFrom: ex.swappedFrom ? { id: ex.swappedFrom, exercise: exMap.get(ex.swappedFrom) } : undefined });
@@ -790,7 +805,7 @@ export default function WorkoutLogger({ workout, template, data, onClose, onSave
           const kg = pr.weights && pr.weights.some((w) => w !== pr.weights![0]) ? pr.weights.map((w) => fmtKg(w)).join(" / ") + " kg" : pr.weight != null ? `${fmtKg(pr.weight)} kg` : null;
           return `${reps}${pr.rpe != null ? ` @ RPE ${pr.rpe}` : ""}${kg ? ` · ${kg}` : ""} · rest ${fmtRest(plan?.rest_sec ?? settings.default_rest_sec)}`;
         })() : null;
-        const lighterDay = pr != null && ["easy", "deload", "recover", "comeback", "readiness_hold"].includes(pr.status);
+        const lighterDay = pr != null && ["easy", "deload", "recover", "comeback", "readiness_hold", "sore_hold"].includes(pr.status);
         const nextKey = ex.sets.find((x) => !x.done && !x.skipped)?.key;
         let workingN = 0;
         return (

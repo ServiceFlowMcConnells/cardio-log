@@ -76,6 +76,10 @@ export interface Adjustment {
   allowProgression: boolean;
   headline: string;
   reasons: string[];
+  /** Set when a pre-workout muscle rating changed this exercise: shown in the coach's reasoning */
+  note?: string;
+  /** Progression held because of soreness (not readiness) */
+  soreHold?: boolean;
 }
 
 export const BAND_LABEL: Record<Band, string> = {

@@ -2444,3 +2444,26 @@ body.kb-open .live-bar:not(.desk) { display: none; }
 .sidebar.collapsed .side-switch { display: none; }
 .side-sys { justify-self: start; margin: 0 0 4px 42px; font-size: 0.78rem; }
 .rm-lens button { min-height: 32px; padding: 5px 12px; }
+
+/* ---------- Pre-workout muscle check ---------- */
+.sc { background: var(--panel); border-radius: 18px; padding: 14px 16px; margin: 0 0 12px; display: grid; gap: 10px; }
+.sc h2 { margin: 0; font-size: 1.1rem; }
+.sc-sub { font-size: 0.85rem; color: var(--muted); margin: 0; }
+.sc-row { display: grid; grid-template-columns: 92px 1fr; align-items: center; gap: 8px; }
+.sc-row b { font-weight: 600; }
+.sc-opts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; background: var(--ground); border-radius: 10px; padding: 3px; }
+.sc-opts button { border: 0; background: none; font: 600 0.78rem var(--body); padding: 8px 2px; border-radius: 8px; color: var(--muted); min-height: 36px; }
+.sc-opts button.on.fresh { background: var(--in); color: #fff; }
+.sc-opts button.on.normal { background: var(--ink); color: var(--panel); }
+.sc-opts button.on.sore { background: #e0a030; color: #1d1d1f; }
+.sc-opts button.on.very_sore { background: var(--signal); color: #fff; }
+.sc-phase { font-size: 0.84rem; border-left: 3px solid var(--bike); padding: 2px 0 2px 10px; color: var(--muted); margin: 0; }
+.chip-s { display: inline-block; font: 700 0.72rem var(--body); padding: 3px 8px; border-radius: 999px; margin-left: 6px; vertical-align: middle; }
+.chip-s.very_sore { background: var(--signal); color: #fff; }
+.chip-s.sore { background: #e0a030; color: #1d1d1f; }
+.chip-s.fresh { background: var(--in); color: #fff; }
+.pv-why { font-size: 0.82rem; color: var(--muted); }
+.pv-alt { display: flex; justify-content: space-between; align-items: center; gap: 8px; background: var(--ground); border-radius: 10px; padding: 8px 10px; font-size: 0.85rem; margin-top: 4px; }
+.pv-alt b { font-weight: 600; }
+.sp-card h2 { margin: 0; }
+.sp-flag { margin: 0; border-left: 3px solid #e0a030; padding: 4px 0 4px 10px; font-size: 0.92rem; }
