@@ -27,7 +27,7 @@ export default function SessionPreview({ data, hero, onStart, onClose, onCreated
   const exMap = new Map(exercises.map((e) => [e.id, e]));
   const isToday = hero.date === ymd(new Date());
   const scan = todaysCheckin(checkins);
-  const opts = { formula: settings.e1rm_formula, inc: settings.weight_increment, adj: isToday && scan ? adjustmentFor(scan) : null, deload: deloadActive(settings.deload_until), phase: latestPhase(checkins), lowRun: lowReadinessCount(checkins) };
+  const opts = { formula: settings.e1rm_formula, inc: settings.weight_increment, adj: isToday && scan ? adjustmentFor(scan) : null, deload: deloadActive(settings.deload_until), phase: latestPhase(checkins), lowRun: lowReadinessCount(checkins), library: exercises };
   const nowIso = new Date().toISOString();
   // Pre-workout muscle check (today's session only)
   useSoreness();

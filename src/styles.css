@@ -2467,3 +2467,38 @@ body.kb-open .live-bar:not(.desk) { display: none; }
 .pv-alt b { font-weight: 600; }
 .sp-card h2 { margin: 0; }
 .sp-flag { margin: 0; border-left: 3px solid #e0a030; padding: 4px 0 4px 10px; font-size: 0.92rem; }
+
+/* ---------- Top-up workout builder ---------- */
+.tu { display: grid; gap: 12px; }
+.tu .panel { display: grid; gap: 10px; }
+.tu h2 { margin: 0; font-size: 1.1rem; }
+.tu-cols, .tu-col { display: grid; gap: 12px; min-width: 0; align-content: start; }
+.app.desk .tu-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 16px; align-items: start; }
+.tu-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.tu-m { display: grid; grid-template-columns: 86px 1fr 74px; align-items: center; gap: 8px; font-size: 0.88rem; }
+.tu-bar { position: relative; height: 12px; border-radius: 6px; background: var(--ground); overflow: hidden; }
+.tu-bar .band { position: absolute; top: 0; bottom: 0; background: color-mix(in srgb, var(--in) 20%, transparent); }
+.tu-bar .done { position: absolute; left: 0; top: 0; bottom: 0; background: color-mix(in srgb, var(--ink) 55%, transparent); border-radius: 6px; }
+.tu-bar .add { position: absolute; top: 0; bottom: 0; background: var(--bike); border-radius: 0 6px 6px 0; }
+.tu-m .n { text-align: right; }
+.tu-m .n b { color: var(--ink); }
+.tu-leg { display: flex; gap: 14px; font-size: 0.78rem; color: var(--muted); flex-wrap: wrap; }
+.tu-leg i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.tu-leg i.d { background: color-mix(in srgb, var(--ink) 55%, transparent); }
+.tu-leg i.a { background: var(--bike); }
+.tu-leg i.t { background: color-mix(in srgb, var(--in) 30%, transparent); }
+.tu-ex { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 10px 0; border-top: 1px solid var(--line); align-items: center; }
+.tu-ex:first-of-type { border-top: 0; }
+.tu-ex strong { font-weight: 600; }
+.tu-ex .why { grid-column: 1 / -1; font-size: 0.8rem; color: var(--muted); }
+.tu-ctl { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.tu-note { font-size: 0.84rem; border-left: 3px solid #e0a030; padding: 2px 0 2px 10px; margin: 0; color: var(--muted); }
+.tu-note b { color: var(--ink); }
+.tu-actions { display: grid; gap: 8px; justify-items: center; }
+.app.desk .tu-actions { justify-items: start; }
+.tu-ex { grid-template-columns: 1fr; }
+.tu-ctl { justify-content: flex-start; order: 3; }
+.tu-ex .why { order: 2; }
+.app.desk .tu-ex { grid-template-columns: 1fr auto; }
+.app.desk .tu-ctl { order: 0; justify-content: flex-end; }
+.app.desk .tu-ex .why { order: 0; }

@@ -138,6 +138,8 @@ export interface CoachOpts {
   ignoreChoice?: boolean;
   /** Swapped in for this exercise (today only). With no history of its own, the start weight comes from this one's. */
   swapFrom?: { id: string; exercise?: Exercise };
+  /** Your exercise library: a lift you've never done gets a cautious start from a related one (same muscle). */
+  library?: Exercise[];
 }
 
 // ---------- Swap start weights ----------
@@ -425,16 +427,26 @@ export function coachExercise(
     weight = l ? roundTo(l, inc, "down") : last ? last.top : null;
     reps = Array(sets).fill(plan.rep_min);
     // Swapped in with no history of its own: carry the weight across from the lift it replaces
-    const sw = opts.swapFrom;
+    let sw = opts.swapFrom;
+    // Never done and not a swap: borrow from a related lift you do log (same muscle, convertible)
+    let related = false;
+    if (weight == null && !sw && exercise && opts.library) {
+      const cands = opts.library
+        .filter((e) => e.id !== exerciseId && e.muscle === exercise.muscle && !e.archived && swapRatio(e, exercise) != null)
+        .map((e) => ({ e, r: trainingE1rm(e.id, workouts, before, formula, excludeId) }))
+        .filter((x) => x.r != null)
+        .sort((a, b) => Number(b.e.equipment === exercise.equipment) - Number(a.e.equipment === exercise.equipment));
+      if (cands[0]) { sw = { id: cands[0].e.id, exercise: cands[0].e }; related = true; }
+    }
     const fromE1rm = weight == null && sw?.exercise && exercise ? trainingE1rm(sw.id, workouts, before, formula, excludeId) : null;
     const ratio = fromE1rm != null ? swapRatio(sw!.exercise!, exercise!) : null;
     const swapRpe = target ?? 8;
     const swapLoad = fromE1rm != null && ratio != null ? loadFor(fromE1rm * ratio, plan.rep_min, swapRpe, formula) : null;
     if (swapLoad != null && swapLoad >= inc) {
       weight = roundTo(swapLoad, inc, "down");
-      status = "swap";
+      status = related ? "new" : "swap";
       const each = exercise!.equipment === "dumbbell" || exercise!.equipment === "kettlebell" ? " each" : "";
-      why = `Swapped in for ${sw!.exercise!.name}, with no recent history of its own. ${fmtKg(weight)} kg${each} should give about ${plan.rep_min} reps at RPE ${swapRpe}: about ${Math.round(ratio! * 100)}% of your ${sw!.exercise!.name} estimated 1RM (${fmtKg(Math.round(fromE1rm!))} kg), a cautious rule of thumb${exercise!.equipment === "machine" || exercise!.equipment === "cable" ? " (machines and cables vary a lot)" : ""}. Adjust after the first set if it's off.`;
+      why = `${related ? `First time on this lift, so the start comes from your ${sw!.exercise!.name}.` : `Swapped in for ${sw!.exercise!.name}, with no recent history of its own.`} ${fmtKg(weight)} kg${each} should give about ${plan.rep_min} reps at RPE ${swapRpe}: about ${Math.round(ratio! * 100)}% of your ${sw!.exercise!.name} estimated 1RM (${fmtKg(Math.round(fromE1rm!))} kg), a cautious rule of thumb${exercise!.equipment === "machine" || exercise!.equipment === "cable" ? " (machines and cables vary a lot)" : ""}. Adjust after the first set if it's off.`;
     } else why = weight
       ? `First session at ${rangeLabel(plan)}. ${fmtKg(weight)} kg should give ${plan.rep_min} reps${seedRpe ? ` at RPE ${seedRpe}` : ""}${seedE1rm ? `, from your estimated 1RM of ${fmtKg(Math.round(seedE1rm))} kg${otherRanges && near ? ` (your ${fmtKg(near.top)} kg × ${near.topReps.join(", ")} session)` : ""}` : ""}. Adjust the first set if it's off, and the coach tracks this range on its own from here.`
       : `Pick a weight you can lift for ${plan.rep_min}–${plan.rep_max} reps${target ? ` at about RPE ${target}` : ""}. The coach takes over from your first session.`;

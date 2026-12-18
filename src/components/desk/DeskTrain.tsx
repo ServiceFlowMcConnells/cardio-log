@@ -14,8 +14,8 @@ type Sel = { k: "overview" } | { k: "template"; id: string | null } | { k: "prog
 /** Laptop: programs and templates listed on the left; the selected one opens for editing on the right. */
 import { BlockLine } from "../BlockPages";
 
-export default function DeskTrain({ data, onChanged, onOpenExercise, onPlan, onBlock }: {
-  data: AppData; onChanged: () => Promise<void> | void; onOpenExercise: (id: string) => void; onPlan: () => void; onBlock?: () => void;
+export default function DeskTrain({ data, onChanged, onOpenExercise, onPlan, onBlock, onTopUp }: {
+  data: AppData; onChanged: () => Promise<void> | void; onOpenExercise: (id: string) => void; onPlan: () => void; onBlock?: () => void; onTopUp?: () => void;
 }) {
   const { templates, programs, workouts } = data;
   const [sel, setSel] = useState<Sel>({ k: "overview" });
@@ -38,6 +38,10 @@ export default function DeskTrain({ data, onChanged, onOpenExercise, onPlan, onB
           </button>
           {onBlock && <button className="list-row" onClick={onBlock}>
             <span><strong>Training block</strong><span className="small muted" style={{ display: "block" }}><BlockLine /></span></span>
+            <span aria-hidden="true">›</span>
+          </button>}
+          {onTopUp && <button className="list-row" onClick={onTopUp}>
+            <span><strong>Build a top-up workout</strong><span className="small muted" style={{ display: "block" }}>One session from what this week is missing</span></span>
             <span aria-hidden="true">›</span>
           </button>}
         </div>

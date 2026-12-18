@@ -21,6 +21,7 @@ interface Props {
   onPlan: () => void;
   onExercises: () => void;
   onBlock?: () => void;
+  onTopUp?: () => void;
 }
 
 /** "Rounds · 20 min · rest as needed · 16 kg", "EMOM 12 × 1:00", "AMRAP 15 min" */
@@ -32,7 +33,7 @@ export function formatLine(t: Template): string {
   return `Conditioning · ${t.time_cap_min ? `as many of ${t.rounds ?? 0} rounds in ${t.time_cap_min} min` : `${t.rounds ?? t.exercises[0]?.sets ?? 0} rounds`} · ${rest}${kg}`;
 }
 
-export default function Train({ data, onLogCardio, onStart, onResume, onEditTemplate, onChanged, onOpenExercise, onEditProgram, onPlan, onExercises, onBlock }: Props) {
+export default function Train({ data, onLogCardio, onStart, onResume, onEditTemplate, onChanged, onOpenExercise, onEditProgram, onPlan, onExercises, onBlock, onTopUp }: Props) {
   const { templates, exercises, workouts } = data;
   const exMap = new Map(exercises.map((e) => [e.id, e]));
   const desktop = useDesktop();
@@ -64,6 +65,12 @@ export default function Train({ data, onLogCardio, onStart, onResume, onEditTemp
       {onBlock && data.templates.length > 0 && (
         <button className="list-row panel bk-entry" onClick={onBlock}>
           <span><strong>Training block</strong><span className="small muted" style={{ display: "block" }}><BlockLine /></span></span>
+          <span aria-hidden="true">›</span>
+        </button>
+      )}
+      {onTopUp && data.exercises.length > 0 && (
+        <button className="list-row panel bk-entry" onClick={onTopUp}>
+          <span><strong>Build a top-up workout</strong><span className="small muted" style={{ display: "block" }}>One session from what this week is missing</span></span>
           <span aria-hidden="true">›</span>
         </button>
       )}

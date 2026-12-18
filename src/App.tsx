@@ -71,6 +71,7 @@ import { allPhases, loadPhases, usePhases } from "./lib/phases";
 import WeightView from "./components/food/Weight";
 import NutritionTrends from "./components/food/NutritionTrends";
 import MacroCalculator from "./components/food/MacroCalculator";
+import TopUpBuilder from "./components/TopUpBuilder";
 import DeskTrain from "./components/desk/DeskTrain";
 
 export type View =
@@ -91,6 +92,7 @@ export type View =
   | { k: "targets" }
   | { k: "phase" }
   | { k: "macro-calc" }
+  | { k: "topup" }
   | { k: "block" }
   | { k: "block-lift"; b: string; ex: string }
   | { k: "block-analysis"; b: string }
@@ -445,6 +447,9 @@ export default function App() {
     body = <BlockAnalysis data={data} blockId={view.b} onBack={() => back()} />;
   } else if (view.k === "block-edit") {
     body = <BlockForm data={data} blockId={view.b} onDone={() => back()} onSaved={(id) => { back(); if (!view.b) go({ k: "block-analysis", b: id }); }} />;
+  } else if (view.k === "topup") {
+    body = <TopUpBuilder data={data} onClose={() => back()} onCreatedExercise={refresh}
+      onSaved={async (t, start) => { await refresh(); if (start) { stack.current = []; setView({ k: "preview", hero: { template: t, date: todayYmd(), label: "Top-up", sub: null } }); } else back(); }} />;
   } else if (view.k === "macro-calc") {
     body = <MacroCalculator nutri={data.nutrition} activity={data.activity} onClose={() => back()} />;
   } else if (view.k === "phase") {
@@ -514,7 +519,7 @@ export default function App() {
       )
     );
   } else if (tab === "train" && desktop) {
-    body = <DeskTrain data={data} onChanged={refresh} onOpenExercise={(id) => { setDeskExercise(id); home("exercises"); }} onPlan={() => go({ k: "plan" })} onBlock={() => go({ k: "block" })} />;
+    body = <DeskTrain data={data} onChanged={refresh} onOpenExercise={(id) => { setDeskExercise(id); home("exercises"); }} onPlan={() => go({ k: "plan" })} onBlock={() => go({ k: "block" })} onTopUp={() => go({ k: "topup" })} />;
   } else if (tab === "train") {
     body = (
       <Train
@@ -528,6 +533,7 @@ export default function App() {
         onEditProgram={(p) => go({ k: "program", program: p })}
         onPlan={() => go({ k: "plan" })}
         onBlock={() => go({ k: "block" })}
+        onTopUp={() => go({ k: "topup" })}
         onExercises={() => home("exercises")}
       />
     );
@@ -642,6 +648,7 @@ export default function App() {
         case "targets": return "Targets";
         case "phase": return "Phase";
         case "macro-calc": return "Macro calculator";
+        case "topup": return "Top-up workout";
         case "block": case "block-lift": case "block-analysis": case "block-edit": return "Training block";
         case "nutrition": return "Nutrition trends";
         case "weight": return "Weight";
