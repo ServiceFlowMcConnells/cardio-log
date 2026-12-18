@@ -34,6 +34,32 @@ const CATALOG: Partial<Record<Muscle, { name: string; equipment: Exercise["equip
   calves: [{ name: "Standing Calf Raise", equipment: "machine" }, { name: "Seated Calf Raise", equipment: "machine" }, { name: "Leg Press Calf Raise", equipment: "machine" }],
 };
 export const NEW_PREFIX = "new:";
+
+/** Movement pattern, so one top-up doesn't hold two versions of the same lift (seated and lying leg curls).
+ *  Checked in order: the more specific patterns come first. */
+const PATTERNS: [string, RegExp][] = [
+  ["leg curl", /leg curl|hamstring curl|nordic/i],
+  ["leg extension", /leg extension/i],
+  ["calf raise", /calf/i],
+  ["hinge", /deadlift|rdl|romanian|good morning|back extension|hyperextension|pull-?through/i],
+  ["hip thrust", /hip thrust|glute bridge/i],
+  ["hip abduction", /abduct/i],
+  ["squat", /squat|hack|leg press|lunge|step-?up/i],
+  ["vertical pull", /pulldown|pull-?up|chin/i],
+  ["straight-arm pull", /straight-arm|pullover/i],
+  ["row", /row/i],
+  ["rear delt", /rear delt|face pull|reverse fly/i],
+  ["fly", /fly|flye|pec deck|crossover/i],
+  ["incline press", /incline/i],
+  ["overhead press", /overhead press|shoulder press|military|arnold/i],
+  ["chest press", /bench|chest press|push-?up|dip/i],
+  ["lateral raise", /lateral raise/i],
+  ["front raise", /front raise/i],
+  ["shrug", /shrug/i],
+  ["triceps extension", /pushdown|push-down|skull|kickback|extension|french press/i],
+  ["biceps curl", /curl/i],
+];
+export const patternOf = (e: Pick<Exercise, "name" | "id">) => PATTERNS.find(([, re]) => re.test(e.name))?.[0] ?? `id:${e.id}`;
 export const isNewId = (id: string) => id.startsWith(NEW_PREFIX);
 const ISOLATION = /curl|raise|fly|flye|extension|kickback|pushdown|push-down|shrug|calf|pullover|crunch|abductor|adductor/i;
 const BIG = /squat|deadlift|rdl|romanian|bench press|overhead press|shoulder press|row|hip thrust|pull-?up|chin/i;
@@ -98,9 +124,7 @@ export function buildTopUp(o: {
     }
   }
   const sore = new Set(TOPUP_MUSCLES.filter((m) => o.ratings.get(m) === "very_sore"));
-  // Lifts already done this week: picked only when nothing else is left
-  const from = weekStart(now);
-  const doneWeek = new Set(o.workouts.filter((w) => new Date(w.started_at) >= from).flatMap((w) => w.sets.map((x) => x.exercise_id)));
+  const patterns = new Set<string>(); // movement patterns already in this top-up
   const names = new Set(o.exercises.map((e) => e.name.trim().toLowerCase()));
   const used = new Set<string>();
   const items: TopUpItem[] = [];
@@ -113,13 +137,12 @@ export function buildTopUp(o: {
     const m = want[0];
     if (!m) break;
     const ok = (e: Exercise) => e.muscle === m && !e.archived && !used.has(e.id) && e.equipment !== "kettlebell" && (e.equipment !== "bodyweight" || last.has(e.id));
-    let cands = o.exercises.filter((e) => ok(e) && !doneWeek.has(e.id));
+    let cands = o.exercises.filter((e) => ok(e) && !patterns.has(patternOf(e)));
     let isNew = false;
     if (!cands.length) {
-      // Nothing fresh in your library: bring in a common lift you don't have yet
-      const add = (CATALOG[m] ?? []).find((c) => !names.has(c.name.toLowerCase()) && !used.has(NEW_PREFIX + c.name));
+      // Only repeats of a movement already in this session: bring in a different common lift you don't have yet
+      const add = (CATALOG[m] ?? []).find((c) => !names.has(c.name.toLowerCase()) && !used.has(NEW_PREFIX + c.name) && !patterns.has(patternOf({ name: c.name, id: "" })));
       if (add) { cands = [{ id: NEW_PREFIX + add.name, name: add.name, muscle: m, equipment: add.equipment, notes: null, archived: false, increment_kg: null, secondary: null } as Exercise]; isNew = true; }
-      else cands = o.exercises.filter(ok); // last resort: one you've already done this week
     }
     if (!cands.length) { noEx.add(m); continue; }
     const firstForMuscle = !items.some((i) => i.muscle === m);
@@ -142,6 +165,7 @@ export function buildTopUp(o: {
     for (const [mm, c] of muscleCredit(ex, sets)) adds.set(mm, (adds.get(mm) ?? 0) + c);
     sessionSets.set(m, (sessionSets.get(m) ?? 0) + sets);
     used.add(ex.id);
+    patterns.add(patternOf(ex));
     budget -= sets;
     const tgt = targets.get(m) ?? 0;
     const recentHit = lastMuscle.get(m);
@@ -152,8 +176,7 @@ export function buildTopUp(o: {
     if (credits.length) why += ` Also counts ½ for ${credits.join(", ")}.`;
     if (hours != null && hours < 48) why += ` Trained ${Math.round(hours)} h ago, so keep it honest at RPE 8.`;
     const firstTime = !last.has(ex.id);
-    if (isNew) why += " New to your library, so it isn't a repeat of this week.";
-    else if (doneWeek.has(ex.id)) why += " Already done this week: nothing else for it in your library.";
+    if (isNew) why += " New to your library: a different movement from the rest of this session.";
     if (firstTime) why += " First time: the coach estimates a start from a related lift if it can.";
     items.push({
       exercise: ex, muscle: m, why, firstTime, isNew,

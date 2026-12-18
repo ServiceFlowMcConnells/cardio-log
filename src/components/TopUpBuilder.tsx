@@ -151,7 +151,7 @@ export default function TopUpBuilder({ data, onClose, onSaved, onCreatedExercise
                 <b>Still short this week:</b>{" "}
                 {short.map((x, k) => {
                   const r = reasonOf.get(x.m);
-                  return <span key={x.m}>{k ? "; " : ""}{MUSCLE_LABEL[x.m].toLowerCase()} by {x.by}{r === "sore" ? " (very sore today, left out)" : r === "no_exercise" ? (items.some((te) => exMap.get(te.exercise_id)?.muscle === x.m) ? " (no other exercise for it in your library)" : " (no exercise for it in your library)") : ""}</span>;
+                  return <span key={x.m}>{k ? "; " : ""}{MUSCLE_LABEL[x.m].toLowerCase()} by {x.by}{r === "sore" ? " (very sore today, left out)" : r === "no_exercise" ? (items.some((te) => exMap.get(te.exercise_id)?.muscle === x.m) ? " (no other movement for it without repeating one)" : " (no exercise for it in your library)") : ""}</span>;
                 })}.
                 {short.some((x) => (reasonOf.get(x.m) ?? "time") === "time") && minutes < 60 ? " A longer session fits more." : ""}
               </p>
