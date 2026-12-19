@@ -1,11 +1,12 @@
 import { useState } from "react";
 import type { AppData } from "../../App";
-import { EVENING_LABEL, dietFatigue, nextMorningLinks, rolling, useEvenings, type EveningKey, type EveningScan } from "../../lib/evening";
+import { EVENING_LABEL, dietFatigue, hydrationLinks, nextMorningLinks, rolling, useEvenings, type EveningKey, type EveningScan } from "../../lib/evening";
 import { addDays, fromYmd, todayYmd } from "../../lib/nutrition";
 import { ymd } from "../../lib/schedule";
 import { currentPhase, phaseOn, usePhases } from "../../lib/phases";
 import { useChartWidth } from "../../lib/chartWidth";
 import { rangeBounds, useDeskRange } from "../../lib/deskRange";
+import { dailyTotals, useWater } from "../../lib/hydration";
 
 type Range = 30 | 91 | 0;
 const KEYS: { key: EveningKey; color: string; good: "high" | "low" | null }[] = [
@@ -22,6 +23,7 @@ export default function EveningTrends({ data }: { data: AppData }) {
   const list = useEvenings();
   const [range, setRange] = useState<Range>(30);
   const desk = useDeskRange();
+  const water = useWater();
   if (!list) return null;
   const today = todayYmd();
   const db = desk ? rangeBounds(desk.range) : null;
@@ -39,7 +41,10 @@ export default function EveningTrends({ data }: { data: AppData }) {
   }
 
   const inRange = list.filter((e) => e.day >= start && e.day <= end);
-  const links = nextMorningLinks(list, data.checkins, data.activity, (iso) => ymd(new Date(iso)));
+  const links = [
+    ...nextMorningLinks(list, data.checkins, data.activity, (iso) => ymd(new Date(iso))),
+    ...hydrationLinks(dailyTotals(water ?? []), list, data.checkins, data.activity, (iso) => ymd(new Date(iso)), today),
+  ];
   const deficit = currentPhase()?.kind === "deficit";
   const fatigue = deficit ? dietFatigue(list, today) : null;
   const phaseStart = currentPhase()?.started_on;
@@ -83,8 +88,8 @@ export default function EveningTrends({ data }: { data: AppData }) {
                 return (
                   <div key={i} className="lk-pair">
                     <div className="lk-bars"><span>{l.metric}</span><i style={{ width: `${(l.a.value / max) * 100}%`, background: worse ? "#e0a030" : "var(--in)" }} /><span className="num">{l.fmt(l.a.value)}</span></div>
-                    <div className="lk-bars"><span>Other evenings</span><i style={{ width: `${(l.b.value / max) * 100}%`, background: "var(--in)" }} /><span className="num">{l.fmt(l.b.value)}</span></div>
-                    <span className="small muted">From {l.a.n} vs {l.b.n} evenings.</span>
+                    <div className="lk-bars"><span>{l.b.label}</span><i style={{ width: `${(l.b.value / max) * 100}%`, background: "var(--in)" }} /><span className="num">{l.fmt(l.b.value)}</span></div>
+                    <span className="small muted">From {l.a.n} vs {l.b.n} {l.title.startsWith("Days") ? "days" : "evenings"}.</span>
                   </div>
                 );
               })}
@@ -93,7 +98,7 @@ export default function EveningTrends({ data }: { data: AppData }) {
         </div>
       )}
       {links.length === 0 && list.length >= 3 && (
-        <p className="small muted" style={{ marginTop: 10 }}>Next-morning links appear once there are at least 5 evenings on each side of a comparison, with a readiness scan or sleep data the morning after. Keep going, it's building up.</p>
+        <p className="small muted" style={{ marginTop: 10 }}>Next-morning links appear once there are at least 5 evenings (or days, for fluid) on each side of a comparison, with a readiness scan or sleep data the morning after. Keep going, it's building up.</p>
       )}
 
       {fatigue && (

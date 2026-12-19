@@ -95,3 +95,30 @@ export function dietFatigue(list: EveningScan[], today: string): { from: number;
   if (hNow - hThen < 0.8) return null;
   return { from: hThen, to: hNow, energyFrom: rolling(list, "energy", addDays(today, -21)), energyTo: rolling(list, "energy", today) };
 }
+
+/** Fluid (everything you log: water, coffee, soft drinks) against how you felt and recovered. Low days are under
+ *  2 L, good days 2.5 L or more; days with nothing logged are left out (likely just not logged). Each comparison
+ *  needs at least 5 days on both sides. */
+export function hydrationLinks(fluid: Map<string, number>, list: EveningScan[], checkins: Checkin[], activity: DayActivity[], localDay: (iso: string) => string, today: string): NextMorning[] {
+  const scoreOn = new Map<string, number>();
+  for (const c of checkins) { const d = localDay(c.checked_at); if (!scoreOn.has(d)) scoreOn.set(d, c.score); }
+  const sleepOn = new Map(activity.filter((a) => a.sleep_minutes).map((a) => [a.day, a.sleep_minutes!]));
+  const eve = new Map(list.map((e) => [e.day, e]));
+  const avg = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+  const hm = (m: number) => { const t = Math.round(m); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
+  const days = [...fluid.entries()].filter(([d, ml]) => d < today && ml > 0);
+  const low = days.filter(([, ml]) => ml < 2000).map(([d]) => d);
+  const good = days.filter(([, ml]) => ml >= 2500).map(([d]) => d);
+  const title = "Days under 2 L of fluid";
+  const out: NextMorning[] = [];
+  const add = (metric: string, get: (d: string) => number | null | undefined, fmt: (x: number) => string) => {
+    const a = low.map(get).filter((v): v is number => v != null);
+    const b = good.map(get).filter((v): v is number => v != null);
+    if (a.length < 5 || b.length < 5) return;
+    out.push({ title, metric, a: { label: metric, value: avg(a), n: a.length }, b: { label: "Days with 2.5 L+", value: avg(b), n: b.length }, fmt });
+  };
+  add("Energy that evening", (d) => eve.get(d)?.energy, (x) => x.toFixed(1));
+  add("Next readiness", (d) => scoreOn.get(addDays(d, 1)), (x) => String(Math.round(x)));
+  add("Sleep that night", (d) => sleepOn.get(addDays(d, 1)), hm);
+  return out;
+}
