@@ -33,7 +33,7 @@ export default function EveningTrends({ data }: { data: AppData }) {
     return (
       <section className="section">
         <h2>Evening scans</h2>
-        <div className="panel"><p className="muted" style={{ margin: 0 }}>From 6pm the dashboard offers a quick evening scan: energy, stress, how the day went and hunger. Your trends build up here, and after a couple of weeks they start showing how your evenings shape the next morning.</p></div>
+        <div className="panel"><p className="muted" style={{ margin: 0 }}>From 9pm the dashboard offers a quick evening scan: energy, stress, how the day went and hunger. Your trends build up here, and after a couple of weeks they start showing how your evenings shape the next morning.</p></div>
       </section>
     );
   }

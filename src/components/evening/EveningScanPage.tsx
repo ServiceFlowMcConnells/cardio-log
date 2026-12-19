@@ -62,11 +62,11 @@ export default function EveningScanPage({ day = todayYmd(), onClose, onSaved }: 
   );
 }
 
-/** Dashboard card from 6pm (phone): prompt, or a short summary once done. */
+/** Dashboard card from 9pm (phone): prompt, or a short summary once done. */
 export function EveningCard({ onOpen }: { onOpen: () => void }) {
   const list = useEvenings();
   const now = new Date();
-  if (now.getHours() < 18) return null;
+  if (now.getHours() < 21) return null;
   const today = todayYmd();
   const done = list?.find((e) => e.day === today) ?? null;
   return (
