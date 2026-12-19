@@ -1,3 +1,4 @@
+import { EveningCard } from "../evening/EveningScanPage";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { AppData } from "../../App";
 import type { Template, Workout } from "../../lib/strength";
@@ -38,6 +39,7 @@ interface Props {
   onSteps: () => void;
   onWeight?: () => void;
   onCardio: () => void;
+  onEvening?: () => void;
   onOpenWorkout: (w: Workout) => void;
   /** Laptop: the preview shows beside the hero rather than as its own screen. */
   side?: React.ReactNode;
@@ -101,7 +103,7 @@ function FitName({ text, className = "hero-name" }: { text: string; className?: 
   return <span ref={ref} className={className}>{text}</span>;
 }
 
-export default function Home({ data, onPreview, onPlan, goSettings, onScan, onSteps, onWeight, onCardio, onOpenWorkout, side, onFood, onProgress, onOpenSession, planner = false }: Props) {
+export default function Home({ data, onPreview, onPlan, goSettings, onScan, onSteps, onWeight, onCardio, onEvening, onOpenWorkout, side, onFood, onProgress, onOpenSession, planner = false }: Props) {
   const [adjust, setAdjust] = useState(false);
   const desktop = useDesktop();
   const today = ymd(new Date());
@@ -254,6 +256,7 @@ export default function Home({ data, onPreview, onPlan, goSettings, onScan, onSt
                 <span className="small muted">Pick your training days and the coach fills them in.</span>
               </button>
             )}
+            {!desktop && onEvening && <EveningCard onOpen={onEvening} />}
             <ReadinessStrip checkins={data.checkins} onScan={onScan} />
             {desktop && side}
           </div>

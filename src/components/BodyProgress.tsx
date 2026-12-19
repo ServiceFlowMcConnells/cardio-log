@@ -1,3 +1,4 @@
+import EveningTrends from "./evening/EveningTrends";
 import type { AppData } from "../App";
 import type { Checkin } from "../lib/readiness";
 import { BAND_LABEL, bandFor } from "../lib/readiness";
@@ -17,6 +18,7 @@ export default function BodyProgress({ data, onScan }: { data: AppData; onScan: 
       <>
       <ActivitySections activity={data.activity} target={data.settings.step_target} />
       <HydrationChart target={data.settings.water_target_ml} />
+      <EveningTrends data={data} />
       <div className="empty">
         <p>Readiness, sleep and bodyweight trends appear here after your first readiness scan.</p>
         <button className="btn primary" onClick={() => onScan(null)}>Take a readiness scan</button>
@@ -62,6 +64,7 @@ export default function BodyProgress({ data, onScan }: { data: AppData; onScan: 
 
       <ActivitySections activity={data.activity} target={data.settings.step_target} part="sleep" />
       <HydrationChart target={data.settings.water_target_ml} />
+      <EveningTrends data={data} />
 
       <section className="section">
         <h2>Recent scans</h2>

@@ -72,6 +72,7 @@ import WeightView from "./components/food/Weight";
 import NutritionTrends from "./components/food/NutritionTrends";
 import MacroCalculator from "./components/food/MacroCalculator";
 import TopUpBuilder from "./components/TopUpBuilder";
+import EveningScanPage from "./components/evening/EveningScanPage";
 import DeskTrain from "./components/desk/DeskTrain";
 
 export type View =
@@ -93,6 +94,7 @@ export type View =
   | { k: "phase" }
   | { k: "macro-calc" }
   | { k: "topup" }
+  | { k: "evening"; day?: string }
   | { k: "block" }
   | { k: "block-lift"; b: string; ex: string }
   | { k: "block-analysis"; b: string }
@@ -447,6 +449,8 @@ export default function App() {
     body = <BlockAnalysis data={data} blockId={view.b} onBack={() => back()} />;
   } else if (view.k === "block-edit") {
     body = <BlockForm data={data} blockId={view.b} onDone={() => back()} onSaved={(id) => { back(); if (!view.b) go({ k: "block-analysis", b: id }); }} />;
+  } else if (view.k === "evening") {
+    body = <EveningScanPage day={view.day} onClose={() => back()} onSaved={() => { back(); setToast("Evening scan saved. Rest well."); window.setTimeout(() => setToast(null), 2500); }} />;
   } else if (view.k === "topup") {
     body = <TopUpBuilder data={data} onClose={() => back()} onCreatedExercise={refresh}
       onSaved={async (t, start) => { await refresh(); if (start) { stack.current = []; setView({ k: "preview", hero: { template: t, date: todayYmd(), label: "Top-up", sub: null } }); } else back(); }} />;
@@ -489,6 +493,7 @@ export default function App() {
         onSteps={() => { setProgMode("body"); home("progress"); }}
         onWeight={() => go({ k: "weight" })}
         onCardio={() => { setProgMode("cardio"); home("progress"); }}
+        onEvening={() => go({ k: "evening" })}
         onFood={() => home("food")}
         onProgress={(m) => { setProgMode(m); home("progress"); }}
         onOpenSession={(s) => go({ k: "cardio", session: s })}
@@ -649,6 +654,7 @@ export default function App() {
         case "phase": return "Phase";
         case "macro-calc": return "Macro calculator";
         case "topup": return "Top-up workout";
+        case "evening": return "Evening scan";
         case "block": case "block-lift": case "block-analysis": case "block-edit": return "Training block";
         case "nutrition": return "Nutrition trends";
         case "weight": return "Weight";
