@@ -1,34 +1,39 @@
 import { useState } from "react";
 import type { AppData } from "../../App";
-import { EVENING_LABEL, dietFatigue, hydrationLinks, nextMorningLinks, rolling, useEvenings, type EveningKey, type EveningScan } from "../../lib/evening";
+import { EVENING_LABEL, dietFatigue, hydrationLinks, nextMorningLinks, useEvenings, type EveningKey, type EveningScan } from "../../lib/evening";
 import { addDays, fromYmd, todayYmd } from "../../lib/nutrition";
 import { ymd } from "../../lib/schedule";
-import { currentPhase, phaseOn, usePhases } from "../../lib/phases";
-import { useChartWidth } from "../../lib/chartWidth";
+import { currentPhase, usePhases } from "../../lib/phases";
+import { DayChartCard } from "../DayChart";
 import { rangeBounds, useDeskRange } from "../../lib/deskRange";
 import { dailyTotals, useWater } from "../../lib/hydration";
 
-type Range = 30 | 91 | 0;
-const KEYS: { key: EveningKey; color: string; good: "high" | "low" | null }[] = [
-  { key: "energy", color: "var(--in)", good: "high" },
-  { key: "stress", color: "#e0a030", good: "low" },
-  { key: "day_rating", color: "var(--ink)", good: "high" },
-  { key: "hunger", color: "var(--bike)", good: null },
+const KEYS: { key: EveningKey; color: string }[] = [
+  { key: "energy", color: "var(--in)" },
+  { key: "stress", color: "#e0a030" },
+  { key: "day_rating", color: "var(--ink)" },
+  { key: "hunger", color: "var(--bike)" },
 ];
-const fmt1 = (x: number | null) => (x == null ? "–" : x.toFixed(1));
+const BAND: Record<EveningKey, [number, number]> = { energy: [3.5, 5], stress: [1, 2.5], day_rating: [3.5, 5], hunger: [1, 3] };
+const word = (lo: string, mid: string, hi: string) => (v: number) => (v < 2.5 ? lo : v < 3.5 ? mid : hi);
+const WORD: Record<EveningKey, (v: number) => string> = { energy: word("Low", "Moderate", "Good"), stress: word("Calm", "Moderate", "High"), day_rating: word("Rough", "OK", "Good"), hunger: word("Low", "Moderate", "High") };
+const NOTE: Record<EveningKey, string> = {
+  energy: "Dots are each evening; the smooth line is the trend, a weighted average over about two weeks. From your evening scans (1 drained, 5 full of it). The green band is a good day's energy; a run of low evenings is worth noticing alongside sleep and calories.",
+  stress: "Dots are each evening; the smooth line is the trend, a weighted average over about two weeks. From your evening scans (1 calm, 5 very stressed). The green band is calm to manageable.",
+  day_rating: "Dots are each evening; the smooth line is the trend, a weighted average over about two weeks. From your evening scans (1 rough, 5 great). The green band is a good day.",
+  hunger: "Dots are each evening; the smooth line is the trend, a weighted average over about two weeks. From your evening scans (1 not hungry, 5 starving). Some hunger is normal in a deficit; a steady climb over weeks is an early sign of diet fatigue.",
+};
 
 /** Progress → Recovery: evening scan trends, a day-rating calendar, next-morning links and a diet-fatigue note. */
 export default function EveningTrends({ data }: { data: AppData }) {
   usePhases();
   const list = useEvenings();
-  const [range, setRange] = useState<Range>(30);
+  const [metric, setMetric] = useState<EveningKey>("energy");
   const desk = useDeskRange();
   const water = useWater();
   if (!list) return null;
   const today = todayYmd();
   const db = desk ? rangeBounds(desk.range) : null;
-  const first = list[0]?.day ?? today;
-  const start = db ? (db.from ? ymd(db.from) : first) : range ? addDays(today, -(range - 1)) : first;
   const end = db ? (ymd(db.to) > today ? today : ymd(db.to)) : today;
 
   if (!list.length) {
@@ -40,7 +45,6 @@ export default function EveningTrends({ data }: { data: AppData }) {
     );
   }
 
-  const inRange = list.filter((e) => e.day >= start && e.day <= end);
   const links = [
     ...nextMorningLinks(list, data.checkins, data.activity, (iso) => ymd(new Date(iso))),
     ...hydrationLinks(dailyTotals(water ?? []), list, data.checkins, data.activity, (iso) => ymd(new Date(iso)), today),
@@ -52,25 +56,20 @@ export default function EveningTrends({ data }: { data: AppData }) {
 
   return (
     <section className="section evt-sec">
-      <div className="evt-head">
-        <h2>Evening trends</h2>
-        {!desk && (
-          <div className="seg evt-range" role="group" aria-label="Range">
-            {([[30, "1M"], [91, "3M"], [0, "All"]] as [Range, string][]).map(([r, l]) => <button key={l} className={range === r ? "on" : ""} aria-pressed={range === r} onClick={() => setRange(r)}>{l}</button>)}
-          </div>
-        )}
+      <div className="evt-head"><h2>Evening trends</h2></div>
+      <div className="seg evt-pick" role="radiogroup" aria-label="Rating">
+        {KEYS.map(({ key }) => <button key={key} role="radio" aria-checked={metric === key} className={metric === key ? "on" : ""} onClick={() => setMetric(key)}>{key === "day_rating" ? "Day" : EVENING_LABEL[key]}</button>)}
       </div>
-      <div className="evt">
-        {KEYS.map(({ key, color }) => (
-          <div key={key} className="panel evt-card">
-            <small>{EVENING_LABEL[key]}</small>
-            <b className="num">{fmt1(rolling(list, key, end))}</b>
-            <Spark list={inRange} k={key} color={color} start={start} end={end} />
-          </div>
-        ))}
-      </div>
-      <p className="small muted" style={{ margin: "6px 0 0" }}>Dots are each evening (1–5); the line is the 7-day average. Shading shows your phase: purple a deficit, green a surplus.</p>
-
+      <DayChartCard
+        id="chart-evening"
+        title={EVENING_LABEL[metric]} kind="line" color={KEYS.find((k) => k.key === metric)!.color}
+        band={BAND[metric]} clamp={[1, 5]} floor={1} trend
+        values={new Map(list.filter((e) => e[metric] != null).map((e) => [e.day, e[metric]!]))}
+        sub={({ avg, label }) => (avg != null ? `${label} ${avg.toFixed(1)}` : undefined)}
+        fmt={(v) => v.toFixed(1)} axis={(v) => String(Math.round(v))}
+        extra={({ avg }) => WORD[metric](avg)}
+        note={NOTE[metric]}
+      />
       <div className="panel evt-cal" style={{ marginTop: 12 }}>
         <h3>Day rating calendar</h3>
         <Calendar list={list} end={end} />
@@ -112,32 +111,6 @@ export default function EveningTrends({ data }: { data: AppData }) {
         </div>
       )}
     </section>
-  );
-}
-
-function Spark({ list, k, color, start, end }: { list: EveningScan[]; k: EveningKey; color: string; start: string; end: string }) {
-  const { ref, W } = useChartWidth(160, 120);
-  const H = 64, padT = 6, padB = 6;
-  const total = Math.max(1, Math.round((fromYmd(end).getTime() - fromYmd(start).getTime()) / 86400000));
-  const x = (d: string) => ((fromYmd(d).getTime() - fromYmd(start).getTime()) / 86400000 / total) * (W - 4) + 2;
-  const y = (v: number) => padT + ((5 - v) / 4) * (H - padT - padB);
-  const pts = list.filter((e) => e[k] != null);
-  // Phase shading
-  const bands: { from: string; to: string; kind: string }[] = [];
-  for (let d = start; d <= end; d = addDays(d, 1)) {
-    const kind = phaseOn(d)?.kind ?? "";
-    const last = bands[bands.length - 1];
-    if (last && last.kind === kind) last.to = d; else bands.push({ from: d, to: d, kind });
-  }
-  // 7-day average line through days that have a value
-  const avg = pts.map((e) => ({ d: e.day, v: rolling(list, k, e.day) })).filter((p): p is { d: string; v: number } => p.v != null);
-  return (
-    <svg ref={ref} className="evt-spark" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${EVENING_LABEL[k]} over time`}>
-      {bands.filter((b) => b.kind === "deficit" || b.kind === "surplus").map((b, i) => <rect key={i} x={x(b.from)} y={0} width={Math.max(1, x(b.to) - x(b.from))} height={H} className={`evt-band ${b.kind}`} />)}
-      {[1, 3, 5].map((v) => <line key={v} x1={0} x2={W} y1={y(v)} y2={y(v)} className="evt-grid" />)}
-      {pts.map((e) => <circle key={e.day} cx={x(e.day)} cy={y(e[k]!)} r={2} fill={color} opacity={0.45} />)}
-      {avg.length > 1 && <path d={avg.map((p, i) => `${i ? "L" : "M"}${x(p.d).toFixed(1)} ${y(p.v).toFixed(1)}`).join(" ")} fill="none" stroke={color} strokeWidth={2.4} strokeLinejoin="round" strokeLinecap="round" />}
-    </svg>
   );
 }
 

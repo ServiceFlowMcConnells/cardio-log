@@ -53,6 +53,9 @@ export interface DayChartProps {
   shade?: (start: string, end: string) => "ill" | "deload" | null;
   /** Anchor for tiles that jump to this chart. */
   id?: string;
+  /** Line charts: draw a smoothed trend through the points (an exponentially weighted average, about 2 weeks by day);
+   *  the daily line and dots fade back. */
+  trend?: boolean;
 }
 
 /** Recovery charts: same behaviour as the macros and weight charts. Ranges and day/week/month grouping, ‹ › to step,
@@ -134,7 +137,7 @@ export function DayChartCard(p: DayChartProps) {
   );
 }
 
-function Chart({ buckets, agg, active, wide, today, kind, color = "var(--ink)", band, target, axis, barClass, floor, clamp, shade, onPinch, onHover, onTap, onHoldEnd, title }: DayChartProps & {
+function Chart({ buckets, agg, active, wide, today, kind, color = "var(--ink)", band, target, axis, barClass, floor, clamp, shade, onPinch, onHover, onTap, onHoldEnd, title, trend }: DayChartProps & {
   buckets: Bucket[]; agg: Agg; active: number | null; wide: boolean; today: string;
   onPinch: Parameters<typeof useChartGestures>[0]["onPinch"]; onHover: (i: number | null) => void; onTap: (i: number) => void; onHoldEnd: (i: number) => void;
 }) {
@@ -185,6 +188,21 @@ function Chart({ buckets, agg, active, wide, today, kind, color = "var(--ink)", 
   // Line: join recorded days; a gap of missing days breaks it only when grouping by day over a long stretch
   const path = kind === "line" ? buckets.map((b, i) => (b.avg == null ? null : `${x(i).toFixed(1)},${y(b.avg).toFixed(1)}`)).filter(Boolean).map((pt, i) => `${i ? "L" : "M"}${pt}`).join(" ") : "";
   const dots = kind === "line" && n <= 120;
+  // Trend: an exponentially weighted average (like the weight trend), about a 2-week span by day, 4 weeks by week,
+  // 2 months by month; seeded from the first few points so it doesn't start on one odd value. Drawn as a smooth curve.
+  const span = agg === "D" ? 13 : agg === "W" ? 4 : 2;
+  const alpha = 2 / (span + 1);
+  const trendPts: { i: number; v: number }[] = [];
+  if (trend && kind === "line") {
+    const seen = buckets.filter((b) => b.avg != null).slice(0, 3).map((b) => b.avg!);
+    let t: number | null = seen.length ? seen.reduce((a, v) => a + v, 0) / seen.length : null;
+    buckets.forEach((b, i) => {
+      if (b.avg == null || t == null) return;
+      t = t + alpha * (b.avg - t);
+      trendPts.push({ i, v: t });
+    });
+  }
+  const trendPath = smoothPath(trendPts.map((p) => [x(p.i), y(p.v)] as [number, number]));
 
   return (
     <svg className="chart ntr-chart" viewBox={`0 0 ${W} ${H}`} {...bind} ref={svgRef} role="img" aria-label={`${title} by ${agg === "D" ? "day" : agg === "W" ? "week" : "month"}`}>
@@ -206,11 +224,27 @@ function Chart({ buckets, agg, active, wide, today, kind, color = "var(--ink)", 
           <text x={x(i)} y={H - 6} textAnchor="middle">{lbl(b, i)}</text>
         </g>
       ))}
-      {kind === "line" && <path d={path} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" opacity={0.85} pointerEvents="none" />}
+      {kind === "line" && <path d={path} fill="none" stroke={color} strokeWidth={trend ? 1.2 : 2} strokeLinejoin="round" strokeLinecap="round" opacity={trend ? 0.3 : 0.85} pointerEvents="none" />}
+      {trendPath && <path d={trendPath} fill="none" stroke={color} strokeWidth={2.8} strokeLinejoin="round" strokeLinecap="round" pointerEvents="none" />}
       {kind === "line" && buckets.map((b, i) => b.avg != null && (dots || active === i) && (
-        <circle key={b.key} cx={x(i)} cy={y(b.avg)} r={active === i ? 5 : n > 45 ? 2.2 : 3.5} fill={color} pointerEvents="none" />
+        <circle key={b.key} cx={x(i)} cy={y(b.avg)} r={active === i ? 5 : n > 45 ? 2.2 : 3.5} fill={color} opacity={trend && active !== i ? 0.45 : 1} pointerEvents="none" />
       ))}
       {active != null && buckets[active] && <line x1={x(active)} x2={x(active)} y1={padT} y2={H - padB} stroke="var(--ink)" strokeWidth={1} opacity={0.3} pointerEvents="none" />}
     </svg>
   );
+}
+
+/** A smooth curve through points (Catmull-Rom as cubic Béziers, clamped so it never overshoots between points). */
+function smoothPath(pts: [number, number][]): string {
+  if (pts.length < 2) return "";
+  let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] ?? pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] ?? p2;
+    const lo = Math.min(p1[1], p2[1]), hi = Math.max(p1[1], p2[1]);
+    const c1y = Math.min(hi, Math.max(lo, p1[1] + (p2[1] - p0[1]) / 6));
+    const c2y = Math.min(hi, Math.max(lo, p2[1] - (p3[1] - p1[1]) / 6));
+    const c1x = p1[0] + (p2[0] - p0[0]) / 6, c2x = p2[0] - (p3[0] - p1[0]) / 6;
+    d += ` C${c1x.toFixed(1)},${c1y.toFixed(1)} ${c2x.toFixed(1)},${c2y.toFixed(1)} ${p2[0].toFixed(1)},${p2[1].toFixed(1)}`;
+  }
+  return d;
 }

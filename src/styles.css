@@ -2549,3 +2549,4 @@ body.kb-open .live-bar:not(.desk) { display: none; }
 .dfn { border-left: 3px solid #e0a030; padding: 4px 0 4px 10px; font-size: 0.88rem; margin: 0; }
 .lk-pair { display: grid; gap: 4px; }
 .lk-pair + .lk-pair { margin-top: 6px; }
+.evt-pick { margin-bottom: 10px; }
