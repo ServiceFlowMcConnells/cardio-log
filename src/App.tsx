@@ -493,7 +493,7 @@ export default function App() {
         onSteps={() => { setProgMode("body"); home("progress"); }}
         onWeight={() => go({ k: "weight" })}
         onCardio={() => { setProgMode("cardio"); home("progress"); }}
-        onEvening={() => go({ k: "evening" })}
+        onEvening={(day?: string) => go({ k: "evening", day })}
         onFood={() => home("food")}
         onProgress={(m) => { setProgMode(m); home("progress"); }}
         onOpenSession={(s) => go({ k: "cardio", session: s })}

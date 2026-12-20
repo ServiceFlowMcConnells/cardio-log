@@ -63,22 +63,26 @@ export default function EveningScanPage({ day = todayYmd(), onClose, onSaved }: 
 }
 
 /** Dashboard card from 9pm (phone): prompt, or a short summary once done. */
-export function EveningCard({ onOpen }: { onOpen: () => void }) {
+// Temporary catch-up: yesterday's scan stays open on the morning of 20 Dec 2026 until 10:00
+const CATCHUP = { day: "2026-12-19", until: new Date(2026, 11, 20, 10, 0) };
+
+export function EveningCard({ onOpen }: { onOpen: (day?: string) => void }) {
   const list = useEvenings();
   const now = new Date();
-  if (now.getHours() < 21) return null;
-  const today = todayYmd();
+  const catchup = now < CATCHUP.until && todayYmd() === "2026-12-20";
+  if (now.getHours() < 21 && !catchup) return null;
+  const today = catchup ? CATCHUP.day : todayYmd();
   const done = list?.find((e) => e.day === today) ?? null;
   return (
-    <button className={`evc${done ? " done" : ""}`} onClick={onOpen}>
+    <button className={`evc${done ? " done" : ""}`} onClick={() => onOpen(catchup ? CATCHUP.day : undefined)}>
       <span className="evc-icon" aria-hidden="true">
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" /></svg>
       </span>
       <span className="evc-main">
-        <strong>{done ? "Evening scan done" : "Evening scan"}</strong>
+        <strong>{done ? "Evening scan done" : catchup ? "Evening scan for yesterday" : "Evening scan"}</strong>
         <span className="small muted">{done
           ? [done.energy && `Energy ${done.energy}`, done.stress && `stress ${done.stress}`, done.day_rating && `day ${done.day_rating}`, done.hunger && `hunger ${done.hunger}`].filter(Boolean).join(" · ") + ". Nice work checking in."
-          : "Four taps on how today went"}</span>
+          : catchup ? "Catch up on Saturday evening" : "Four taps on how today went"}</span>
       </span>
       <span aria-hidden="true" className="muted">›</span>
     </button>

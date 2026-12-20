@@ -39,7 +39,7 @@ interface Props {
   onSteps: () => void;
   onWeight?: () => void;
   onCardio: () => void;
-  onEvening?: () => void;
+  onEvening?: (day?: string) => void;
   onOpenWorkout: (w: Workout) => void;
   /** Laptop: the preview shows beside the hero rather than as its own screen. */
   side?: React.ReactNode;
