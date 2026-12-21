@@ -26,6 +26,8 @@ export function DaySummary({ total, target, onTargets, onTrends }: { total: Macr
       <button className="fs2-row" onClick={() => setMode((m) => (m === "left" ? "eaten" : "left"))} aria-label={mode === "left" ? "Showing what's left. Tap to show what you've eaten" : "Showing what you've eaten. Tap to show what's left"}>
         {items.map((it) => {
           const left = it.target != null ? it.target - it.eaten : null;
+          // Past the target at all reads "over"; only beyond a small margin (2%) is it flagged in red
+          const past = left != null && Math.round(left) < 0;
           const over = left != null && left < -Math.max(1, it.target! * 0.02);
           const showLeft = mode === "left" && left != null;
           const frac = it.target ? (showLeft ? Math.max(0, left!) / it.target : Math.min(1, it.eaten / it.target)) : 0;
@@ -34,7 +36,7 @@ export function DaySummary({ total, target, onTargets, onTrends }: { total: Macr
               <span className="fs2-val">
                 <b className={`fs2-tag ${it.cls}`}>{it.tag}</b>
                 <span className="num">{showLeft ? fmt(it, Math.abs(left!)) : fmt(it, it.eaten)}</span>
-                {showLeft ? <span className={`fs2-unit${over ? " over" : ""}`}>{over ? "over" : "left"}</span> : it.target != null ? <span className={`fs2-of${over ? " over" : ""}`}>/{fmt(it, it.target)}</span> : <span className="fs2-unit">{it.unit}</span>}
+                {showLeft ? <span className={`fs2-unit${over ? " over" : ""}`}>{past ? "over" : "left"}</span> : it.target != null ? <span className={`fs2-of${over ? " over" : ""}`}>/{fmt(it, it.target)}</span> : <span className="fs2-unit">{it.unit}</span>}
               </span>
               {it.target != null && <span className="fs2-track"><span className={`fs2-fill ${it.cls}${over ? " over" : ""}`} style={{ width: `${over ? 100 : frac * 100}%` }} /></span>}
             </span>
