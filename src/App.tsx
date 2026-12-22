@@ -450,7 +450,7 @@ export default function App() {
   } else if (view.k === "block-edit") {
     body = <BlockForm data={data} blockId={view.b} onDone={() => back()} onSaved={(id) => { back(); if (!view.b) go({ k: "block-analysis", b: id }); }} />;
   } else if (view.k === "evening") {
-    body = <EveningScanPage day={view.day} onClose={() => back()} onSaved={() => { back(); setToast("Evening scan saved. Rest well."); window.setTimeout(() => setToast(null), 2500); }} />;
+    body = <EveningScanPage day={view.day} onClose={() => back()} onSaved={() => { back(); setToast(view.day && view.day < todayYmd() ? "Last night\u2019s scan saved. Thanks for catching up." : "Evening scan saved. Rest well."); window.setTimeout(() => setToast(null), 2500); }} />;
   } else if (view.k === "topup") {
     body = <TopUpBuilder data={data} onClose={() => back()} onCreatedExercise={refresh}
       onSaved={async (t, start) => { await refresh(); if (start) { stack.current = []; setView({ k: "preview", hero: { template: t, date: todayYmd(), label: "Top-up", sub: null } }); } else back(); }} />;

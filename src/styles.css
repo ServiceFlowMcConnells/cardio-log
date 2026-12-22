@@ -2550,3 +2550,8 @@ body.kb-open .live-bar:not(.desk) { display: none; }
 .lk-pair { display: grid; gap: 4px; }
 .lk-pair + .lk-pair { margin-top: 6px; }
 .evt-pick { margin-bottom: 10px; }
+
+/* Evening scan catch-up card (next morning) */
+.evc.catch { padding: 0; }
+.evc-hit { display: flex; gap: 12px; align-items: center; flex: 1; min-width: 0; text-align: left; border: 0; background: none; color: inherit; font: inherit; padding: 14px 4px 14px 16px; }
+.evc-skip { border: 0; background: none; color: var(--muted); font: 500 13px var(--body); padding: 14px 16px 14px 8px; border-left: 1px solid var(--line); align-self: stretch; }
