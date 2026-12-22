@@ -23,14 +23,17 @@ export function useBackHandler(active: boolean, fn: () => void) {
   }, [active]);
 }
 
-/** App-level: `atRoot` = on the home screen with nothing open. `onBack` steps back one screen. */
-export function useHistoryTrap(atRoot: boolean, onBack: () => void) {
+/** App-level: `atRoot` = on the home screen with nothing open. `onBack` steps back one screen.
+ *  `enabled` false (the desktop website, which has real page addresses instead) turns the trap off. */
+export function useHistoryTrap(atRoot: boolean, onBack: () => void, enabled = true) {
   const trapped = useRef(false);
   const ignore = useRef(0);
   const want = useRef(!atRoot);
   const backRef = useRef(onBack);
   backRef.current = onBack;
-  want.current = !atRoot || handlers.length > 0;
+  want.current = enabled && (!atRoot || handlers.length > 0);
+  const on = useRef(enabled);
+  on.current = enabled;
 
   const sync = () => {
     if (want.current && !trapped.current) {
@@ -48,6 +51,7 @@ export function useHistoryTrap(atRoot: boolean, onBack: () => void) {
   useEffect(() => {
     const onPop = () => {
       if (ignore.current > 0) { ignore.current--; return; }
+      if (!on.current) return;
       trapped.current = false;
       const h = handlers[handlers.length - 1];
       if (h) h.run();

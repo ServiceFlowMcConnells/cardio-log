@@ -50,7 +50,11 @@ export default function DeskHistory({ data, inView, onOpenSession, onOpenWorkout
       intensity: null, prs: 0, s,
     })),
   ].sort((a, b) => b.at.localeCompare(a.at)), [data.workouts, data.sessions, inView, settings.e1rm_formula]);
-  const shown = rows.filter((r) => filter === "all" || r.kind === filter);
+  const [q, setQ] = useState("");
+  // Search matches the session name, its details, or any exercise in it (e.g. "squat" finds every workout with squats)
+  const hay = useMemo(() => new Map(rows.map((r) => [r.id, `${r.name} ${r.detail ?? ""} ${r.w ? [...new Set(r.w.sets.map((x) => names.get(x.exercise_id) ?? ""))].join(" ") : ""}`.toLowerCase()])), [rows, names]);
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = rows.filter((r) => (filter === "all" || r.kind === filter) && words.every((w) => hay.get(r.id)!.includes(w)));
   const sel = rows.find((r) => r.id === selId) ?? null;
   const tonnage = shown.reduce((a, r) => a + (r.load ?? 0), 0);
   const cardioMin = shown.filter((r) => r.kind === "cardio").reduce((a, r) => a + (r.minutes ?? 0), 0);
@@ -65,7 +69,8 @@ export default function DeskHistory({ data, inView, onOpenSession, onOpenWorkout
             </button>
           ))}
         </div>
-        <span className="small muted">{workouts.length} workouts · {sessions.length} cardio · {tonnes(tonnage)} lifted · {Math.round(cardioMin)} cardio min in this range</span>
+        <input className="input dh-search" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search sessions or exercises, e.g. squat" aria-label="Search history" />
+        <span className="small muted">{q ? `${shown.length} match${shown.length === 1 ? "" : "es"} · ` : `${workouts.length} workouts · ${sessions.length} cardio · `}{tonnes(tonnage)} lifted · {Math.round(cardioMin)} cardio min in this range</span>
       </div>
       {rows.length === 0 ? (
         <div className="empty" style={{ marginTop: 12 }}>

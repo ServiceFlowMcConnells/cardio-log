@@ -6,10 +6,12 @@ import { writeWaterToHealth } from "./lib/health";
 import { useCallback, useEffect, useRef, useState, useMemo } from "react";
 import { useHistoryTrap } from "./lib/backNav";
 import { DesktopContext, useDesktopMedia } from "./lib/desktop";
+import { parsePath, pathFor, titleFor } from "./lib/deskRoute";
 import { setWeekStart } from "./lib/dates";
 import Sidebar, { NAV_LABEL, type DeskNav } from "./components/Sidebar";
 import { useTheme } from "./lib/theme";
 import TopBar, { type Crumb, type NewGroup } from "./components/desk/TopBar";
+import CommandPalette, { type CmdItem } from "./components/desk/CommandPalette";
 import { DeskRangeContext, inRange, loadDeskRange, saveDeskRange, type DeskRange } from "./lib/deskRange";
 import type { Session as AuthSession } from "@supabase/supabase-js";
 import { supabase } from "./lib/supabase";
@@ -146,6 +148,14 @@ export default function App() {
   const [meditate, setMeditate] = useState(false);
   // Desktop keyboard shortcuts (F food, C cardio, W weigh-in); handlers are set on each desktop render
   const deskKeys = useRef<Record<string, () => void>>({});
+  const [cmdk, setCmdk] = useState(false);
+  useEffect(() => {
+    const onK = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k" && window.matchMedia("(min-width: 1024px)").matches) { e.preventDefault(); setCmdk((o) => !o); }
+    };
+    document.addEventListener("keydown", onK);
+    return () => document.removeEventListener("keydown", onK);
+  }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
@@ -188,7 +198,7 @@ export default function App() {
     } else if (tab !== "week") {
       setTab("week");
     }
-  });
+  }, !desktop);
 
   const refresh = useCallback(async () => {
     try {
@@ -278,6 +288,44 @@ export default function App() {
     }, (items) => { for (const i of items) void writeWaterToHealth(i.ml, i.logged_at); });
   }, [userId, loaded]);
   useEffect(() => { if (loaded) widgetSettingsChanged(data.settings); }, [loaded, data.settings]);
+
+  // Desktop website: each main screen has its own address (back/forward, bookmarks, refresh)
+  const routeReady = useRef(false);
+  const fromPop = useRef(false);
+  const applyRoute = (path: string) => {
+    const r = parsePath(path);
+    stack.current = [];
+    setTab(r.tab);
+    if (r.progMode) setProgModeState(r.progMode);
+    if (r.tab === "food") setFoodDay(r.foodDay ?? todayYmd());
+    if (r.tab === "exercises") setDeskExercise(r.exerciseId ?? null);
+    setView(r.view === "summary" ? { k: "summary", workoutId: r.workoutId! } : r.view === "tabs" ? { k: "tabs" } : ({ k: r.view } as View));
+  };
+  useEffect(() => {
+    if (!desktop) return;
+    applyRoute(location.pathname);
+    const onPop = () => { fromPop.current = true; applyRoute(location.pathname); window.setTimeout(() => { fromPop.current = false; }, 120); };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [desktop]);
+  useEffect(() => {
+    if (!desktop) return;
+    if (!routeReady.current) { routeReady.current = true; return; } // the first render is the address being read
+    const rv = (["tabs", "plan", "settings", "block", "phase", "macro-calc", "weight", "nutrition", "photos", "summary", "exercise"] as const).find((k) => k === view.k);
+    const path = rv ? pathFor({
+      view: rv, tab, progMode,
+      foodDay: foodDay !== todayYmd() ? foodDay : undefined,
+      exerciseId: view.k === "exercise" ? view.id : tab === "exercises" ? deskExercise ?? undefined : undefined,
+      workoutId: view.k === "summary" ? view.workoutId : undefined,
+    }) : null;
+    if (path && path !== location.pathname) {
+      if (fromPop.current) history.replaceState(null, "", path);
+      else history.pushState(null, "", path);
+    }
+    fromPop.current = false;
+    document.title = titleFor(location.pathname);
+  }, [desktop, view, tab, progMode, foodDay, deskExercise]);
 
   if (auth === undefined) return <div className="center-load">Loading…</div>;
   if (!auth) return <Auth />;
@@ -636,8 +684,23 @@ export default function App() {
       { title: "Phone only", items: [{ label: "Start a workout", note: "record it on your phone" }] },
     ];
     deskKeys.current = { f: logFoodDesk, c: () => go({ k: "cardio", session: null }), w: () => setWeighIn(true), "/": () => { const el = document.querySelector<HTMLInputElement>(".food-dock-add input[type=search]"); if (el) el.focus(); else logFoodDesk(); } };
+    // Ctrl+K: every page, the quick actions, exercises, templates and workouts
+    const cmdItems: CmdItem[] = [
+      ...(["week", "food", "progress", "history", "train", "exercises", "block", "phase", "macro", "weight", "settings", ...(plannerOn ? ["plan"] : [])] as DeskNav[])
+        .map((n) => ({ id: `nav-${n}`, group: "Pages", label: NAV_LABEL[n], run: () => onNav(n) })),
+      ...PROGRESS_MODES.map((m) => ({ id: `prog-${m.id}`, group: "Pages", label: `Progress · ${m.label}`, keywords: "charts", run: () => { setProgMode(m.id); home("progress"); } })),
+      { id: "nav-nutrition", group: "Pages", label: "Nutrition trends", keywords: "food averages", run: () => { setTab("food"); stack.current = []; setView({ k: "nutrition" }); } },
+      { id: "nav-photos", group: "Pages", label: "Progress photos", run: () => { setTab("progress"); stack.current = []; setView({ k: "photos" }); } },
+      ...newMenu.flatMap((g) => g.items.filter((x) => x.onClick).map((x) => ({ id: `act-${x.label}`, group: "Actions", label: x.label.startsWith("Readiness") || x.label === "Meditation" || x.label.startsWith("Body fat") ? x.label : g.title === "Log" ? `Log ${x.label.toLowerCase()}` : x.label, hint: x.kbd, run: x.onClick! }))),
+      ...exercises.map((e) => ({ id: `ex-${e.id}`, group: "Exercises", label: e.name, run: () => { setDeskExercise(e.id); home("exercises"); } })),
+      ...templates.map((t) => ({ id: `tpl-${t.id}`, group: "Templates", label: t.name, keywords: "template edit", run: () => go({ k: "template", template: t }) })),
+      ...[...workouts].sort((a, b) => b.started_at.localeCompare(a.started_at)).slice(0, 200).map((w) => {
+        const d = new Date(w.started_at);
+        return { id: `w-${w.id}`, group: "Workouts", label: `${w.name} · ${d.toLocaleDateString("en-IE", { weekday: "short", day: "numeric", month: "short", year: d.getFullYear() === new Date().getFullYear() ? undefined : "numeric" })}`, keywords: d.toLocaleDateString("en-IE", { month: "long" }), run: () => go({ k: "summary", workoutId: w.id }) };
+      }),
+    ];
     // Editors and forms read best at a comfortable width; overview pages use the full width
-    const narrow = ["cardio", "template", "program", "settings", "readiness", "workout", "food-edit", "recipe", "targets", "block-edit", "block-lift", "block-analysis", "block"].includes(view.k);
+    const narrow = ["cardio", "template", "program", "readiness", "workout", "food-edit", "recipe", "targets", "block-edit", "block-lift", "block-analysis", "block"].includes(view.k);
     const SECTION = NAV_LABEL;
     const sub: string | null = (() => {
       switch (view.k) {
@@ -681,7 +744,7 @@ export default function App() {
             <Sidebar active={deskActive} onNav={onNav} email={auth.user.email ?? ""} collapsed={sideCollapsed} hidePlan={!plannerOn} theme={theme}
               onToggle={() => setSideCollapsed((c) => { try { localStorage.setItem("rlntls:side-collapsed", c ? "0" : "1"); } catch { /* private mode */ } return !c; })} />
             <div className="desk-main">
-              <TopBar crumbs={crumbs} showRange={showRange} tabs={tabs} menu={newMenu} />
+              <TopBar crumbs={crumbs} showRange={showRange} tabs={tabs} menu={newMenu} onSearch={() => setCmdk(true)} />
               <main className={`app desk${narrow ? " narrow" : ""}`}>
                 {liveBar(true)}
                 {banner}
@@ -695,6 +758,7 @@ export default function App() {
               <MeditationSheet open={meditate} onClose={() => setMeditate(false)}
                 onSaved={(t) => { setToast(t); window.setTimeout(() => setToast(null), 2500); }} />
             </div>
+            <CommandPalette open={cmdk} onClose={() => setCmdk(false)} items={cmdItems} />
             {toast && <div className="toast" role="status">{toast}</div>}
           </div>
         </DeskRangeContext.Provider>

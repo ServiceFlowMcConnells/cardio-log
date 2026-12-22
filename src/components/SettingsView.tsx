@@ -87,6 +87,7 @@ export default function SettingsView({ settings, sessions, workouts, exercises, 
         <h1>Settings</h1>
         <button className="btn ghost done-btn" onClick={onBack}>Done</button>
       </div>
+      <div className="set-cols">
       <form className="panel stack" onSubmit={save}>
         <h2>Targets</h2>
         <label className="field">
@@ -168,6 +169,7 @@ export default function SettingsView({ settings, sessions, workouts, exercises, 
         <button className="btn dark block" disabled={busy}>{busy ? "Saving…" : "Save settings"}</button>
       </form>
 
+      <div className="set-side">
       <HydrationSettings settings={settings} onSaved={onSaved} />
 
       <HealthConnectSettings activity={activity} onSynced={onSynced} />
@@ -195,6 +197,8 @@ export default function SettingsView({ settings, sessions, workouts, exercises, 
         <p className="muted small">Signed in as {email}</p>
         <button className="btn ghost block" onClick={() => supabase.auth.signOut()}>Sign out</button>
       </section>
+      </div>
+      </div>
     </>
   );
 }

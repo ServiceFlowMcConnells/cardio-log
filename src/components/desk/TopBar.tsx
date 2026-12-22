@@ -7,8 +7,8 @@ export interface NewItem { label: string; onClick?: () => void; kbd?: string; no
 export interface NewGroup { title: string; items: NewItem[] }
 
 /** Desktop top bar: where you are, the shared date range, and quick logging. */
-export default function TopBar({ crumbs, showRange, menu, tabs }: {
-  crumbs: Crumb[]; showRange: boolean; menu: NewGroup[];
+export default function TopBar({ crumbs, showRange, menu, tabs, onSearch }: {
+  crumbs: Crumb[]; showRange: boolean; menu: NewGroup[]; onSearch?: () => void;
   tabs?: { items: { id: string; label: string }[]; active: string; onPick: (id: string) => void };
 }) {
   const ctx = useDeskRange();
@@ -57,6 +57,12 @@ export default function TopBar({ crumbs, showRange, menu, tabs }: {
         )}
       </div>
       <div className="tb-right">
+        {onSearch && (
+          <button className="tb-search" onClick={onSearch} aria-label="Search (Ctrl+K)">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+            <span>Search</span><kbd>Ctrl K</kbd>
+          </button>
+        )}
         {showRange && ctx && r && (
           <div className="tb-range" ref={pop}>
             <div className="seg-range" role="group" aria-label={`Date range: ${rangeLabel(r)}`}>
