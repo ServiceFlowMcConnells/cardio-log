@@ -2555,3 +2555,87 @@ body.kb-open .live-bar:not(.desk) { display: none; }
 .evc.catch { padding: 0; }
 .evc-hit { display: flex; gap: 12px; align-items: center; flex: 1; min-width: 0; text-align: left; border: 0; background: none; color: inherit; font: inherit; padding: 14px 4px 14px 16px; }
 .evc-skip { border: 0; background: none; color: var(--muted); font: 500 13px var(--body); padding: 14px 16px 14px 8px; border-left: 1px solid var(--line); align-self: stretch; }
+
+/* ===== Desktop web pass: website behaviours and the overview dashboard (desktop only; the phone is unchanged) ===== */
+.desk-shell .topbar { background: var(--panel); min-height: 56px; }
+.desk-shell button:not(:disabled), .desk-shell [role="button"] { cursor: pointer; }
+.desk-shell :focus-visible { outline: 2px solid color-mix(in srgb, var(--signal) 70%, transparent); outline-offset: 2px; }
+.app.desk { font-size: 0.93rem; }
+.app.desk .dt tbody tr[tabindex], .app.desk .dt tbody tr.clickable { transition: background 0.1s; }
+.app.desk .dt tbody tr[tabindex]:hover, .app.desk .dt tbody tr.clickable:hover { background: color-mix(in srgb, var(--ground) 70%, transparent); }
+.app.desk .panel { transition: border-color 0.12s; }
+.app.desk kbd { font: 600 0.72rem var(--body); color: var(--muted); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; margin: 0 1px; background: var(--panel); }
+
+/* Dashboard: header */
+.dov { display: grid; gap: 16px; }
+.dov-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 32px; padding: 4px 2px 0; }
+.dov-head h1 { display: block !important; font-family: var(--display); font-size: 2rem; line-height: 1; margin: 0; }
+.dov-head p { margin: 4px 0 0; }
+.dov-quote { margin: 0; max-width: 460px; text-align: right; color: var(--muted); font-size: 0.85rem; line-height: 1.4; }
+.dov-quote blockquote { margin: 0; font-style: italic; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.dov-quote figcaption { font-size: 0.75rem; margin-top: 2px; }
+
+/* Dashboard: key numbers in one strip, each with a 7-day trend */
+.app.desk .dkpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 0; overflow: hidden; }
+.dk { display: grid; gap: 4px; align-content: start; padding: 14px 16px 12px; border-left: 1px solid var(--line); text-align: left; min-width: 0; transition: background 0.1s; }
+.dk:first-child { border-left: 0; }
+.dk:hover { background: color-mix(in srgb, var(--ground) 55%, transparent); }
+.dk-l { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); min-height: 22px; }
+.dk-v { font-family: var(--display); font-weight: 700; font-size: 1.75rem; line-height: 1.05; white-space: nowrap; }
+.dk-v small { font-family: var(--body); font-size: 0.8rem; font-weight: 500; color: var(--muted); }
+.dk[class*="band-"] .dk-v { color: var(--band); }
+.dk-spark { width: 100%; height: 30px; display: block; overflow: visible; margin: 2px 0; }
+.dk-target { stroke: var(--line); stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+.dk-s { font-size: 0.78rem; color: var(--muted); line-height: 1.35; }
+.dk-s b { color: var(--ink); font-weight: 600; }
+.dk-d.up { color: var(--in); } .dk-d.down { color: #c98a00; }
+.dk-ok { color: var(--in) !important; }
+.dk-cta { color: var(--signal); font-weight: 600; }
+.dk-add { border: 1px solid var(--line); background: var(--panel); color: var(--water); font: 600 0.72rem var(--body); letter-spacing: 0; text-transform: none; border-radius: 6px; padding: 2px 7px; }
+.dk-add:hover { border-color: var(--water); }
+
+/* Dashboard: the week at a glance */
+.app.desk .dwk { padding: 0; overflow: hidden; }
+.dwk-head { display: flex; align-items: baseline; gap: 14px; padding: 12px 16px 10px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.dwk-head h2 { margin: 0; }
+.dwk-plan { margin-left: auto; }
+.dwk-flag { display: inline-flex; align-items: center; gap: 6px; }
+.dwk-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.dwk-day { display: grid; align-content: start; gap: 5px; padding: 10px 10px 12px; border-left: 1px solid var(--line); min-height: 92px; min-width: 0; }
+.dwk-day:first-child { border-left: 0; }
+.dwk-day.today { background: color-mix(in srgb, var(--signal) 5%, transparent); box-shadow: inset 0 3px 0 var(--signal); }
+.dwk-date { font-size: 0.78rem; color: var(--muted); }
+.dwk-date b { color: var(--ink); font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.dwk-day.past .dwk-date b { color: var(--muted); }
+.dwk-item { display: flex; align-items: center; gap: 5px; font: 500 0.8rem var(--body); text-align: left; border-radius: 6px; padding: 4px 7px; border: 1px solid transparent; color: var(--ink); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dwk-item svg { flex: none; }
+.dwk-item.done.lift { background: color-mix(in srgb, var(--lift, #0e7f86) 13%, transparent); color: color-mix(in srgb, var(--lift, #0e7f86) 80%, var(--ink)); }
+.dwk-item.done.run { background: color-mix(in srgb, var(--tread) 12%, transparent); color: color-mix(in srgb, var(--tread) 80%, var(--ink)); }
+.dwk-item.done:hover { filter: brightness(0.95); }
+.dwk-item.plan { border: 1px dashed var(--line); color: var(--muted); background: none; }
+.dwk-rest { font-size: 0.8rem; color: var(--muted); }
+
+/* Dashboard: next session note (one status for every lift) */
+.dsess-note { display: flex; align-items: center; gap: 6px; margin: 0; padding: 8px 16px; border-bottom: 1px solid var(--line); color: var(--muted); background: color-mix(in srgb, var(--ground) 45%, transparent); }
+.dov .dsess-name { font-size: 1.6rem; }
+
+/* Food: runs of empty hours collapse into one thin row */
+.app.desk .food-table tr.ft-empty td { padding-top: 3px; padding-bottom: 3px; color: var(--muted); font-size: 0.8rem; }
+.app.desk .food-table .ft-range { white-space: nowrap; }
+.app.desk .food-table .ft-add { opacity: 0; transition: opacity 0.1s; color: var(--signal); font-weight: 600; }
+.app.desk .food-table tr.ft-empty:hover .ft-add, .app.desk .food-table tr.ft-empty.on .ft-add, .app.desk .food-table tr.ft-empty:focus-visible .ft-add { opacity: 1; }
+.app.desk .food-table tr.ft-empty:hover { background: color-mix(in srgb, var(--ground) 60%, transparent); }
+/* Food: the docked add panel, denser and keyboard-friendly */
+.app.desk .food-dock-add .list-row { padding: 7px 12px; }
+.app.desk .food-dock-add .rec-main:focus-visible { outline-offset: -2px; }
+.app.desk .food-dock-add .list-row:focus-within { background: color-mix(in srgb, var(--signal) 6%, transparent); }
+.app.desk .food-dock-add .add-btn { width: 28px; height: 28px; }
+.fda-keys { margin: 10px 2px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.app.desk .dsess, .app.desk .dlist { padding: 0; }
+.app.desk .dsess .dt th:first-child, .app.desk .dsess .dt td:first-child, .app.desk .dlist .dt th:first-child, .app.desk .dlist .dt td:first-child { padding-left: 16px; }
+.app.desk .dsess .dt th:last-child, .app.desk .dsess .dt td:last-child, .app.desk .dlist .dt th:last-child, .app.desk .dlist .dt td:last-child { padding-right: 16px; }
+.app.desk .food-dock-add .list-panel { padding: 0; border: 1px solid var(--line); border-radius: 8px; }
+.app.desk .food-dock-add .rec-row { padding: 0 10px 0 0; }
+.app.desk .food-dock-add .rec-main { padding: 8px 12px; }
+.app.desk .food-dock-add .list-row:focus-within { box-shadow: inset 3px 0 0 var(--signal); }
+.app.desk .food-dock-add .rec-main:focus-visible { outline: none; }

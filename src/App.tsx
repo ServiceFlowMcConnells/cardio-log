@@ -635,7 +635,7 @@ export default function App() {
       ] },
       { title: "Phone only", items: [{ label: "Start a workout", note: "record it on your phone" }] },
     ];
-    deskKeys.current = { f: logFoodDesk, c: () => go({ k: "cardio", session: null }), w: () => setWeighIn(true) };
+    deskKeys.current = { f: logFoodDesk, c: () => go({ k: "cardio", session: null }), w: () => setWeighIn(true), "/": () => { const el = document.querySelector<HTMLInputElement>(".food-dock-add input[type=search]"); if (el) el.focus(); else logFoodDesk(); } };
     // Editors and forms read best at a comfortable width; overview pages use the full width
     const narrow = ["cardio", "template", "program", "settings", "readiness", "workout", "food-edit", "recipe", "targets", "block-edit", "block-lift", "block-analysis", "block"].includes(view.k);
     const SECTION = NAV_LABEL;

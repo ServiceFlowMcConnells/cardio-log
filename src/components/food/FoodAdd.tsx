@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type KeyboardEvent } from "react";
 import type { DbFood, Food, Macros, NewEntry, NutritionData, Recipe, RecentItem, Unit } from "../../lib/nutrition";
 import { UNIT_LABEL, VOLUME_UNITS, WEIGHT_UNITS, addEntries, adoptFood, convertAmount, foodUsage, lookupBarcode, saveFood, fromYmd, isTime, hourTime, macrosFor, nowHour, perServing, recentItems, scaleMacros, setFoodFlags, setRecipeFavorite, sumMacros, targetFor, todayYmd } from "../../lib/nutrition";
 import { useDesktop } from "../../lib/desktop";
@@ -443,8 +443,25 @@ export default function FoodAdd({ nutri, day, time: time0, setNutri, onDone, onN
   }
 
   if (docked) {
+    // Keyboard: arrows move between the search box and the result rows; Enter opens a row, + adds it as usual
+    const dockKeys = (e: KeyboardEvent<HTMLElement>) => {
+      const root = e.currentTarget;
+      const rows = [...root.querySelectorAll<HTMLElement>(".list-panel .rec-main, .list-panel > button.list-row")];
+      const input = root.querySelector<HTMLInputElement>("input[type=search]");
+      const i = rows.indexOf(document.activeElement as HTMLElement);
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        if (!rows.length) return;
+        e.preventDefault();
+        const next = e.key === "ArrowDown" ? (i < 0 ? 0 : Math.min(rows.length - 1, i + 1)) : i <= 0 ? -1 : i - 1;
+        (next < 0 ? input : rows[next])?.focus();
+        if (next >= 0) rows[next].scrollIntoView({ block: "nearest" });
+      } else if (e.key === "+" && i >= 0) {
+        e.preventDefault();
+        rows[i].parentElement?.querySelector<HTMLButtonElement>(".add-btn")?.click();
+      }
+    };
     return (
-      <section className="panel food-dock-add" aria-label="Add food">
+      <section className="panel food-dock-add" aria-label="Add food" onKeyDown={dockKeys}>
         <div className="fda-head">
           <h2>Add food</h2>
           <HourPicker value={time} onChange={setTime} title={`Log at · ${dayName(day)}`} />
@@ -452,6 +469,7 @@ export default function FoodAdd({ nutri, day, time: time0, setNutri, onDone, onN
         {added && <p className="ok small" role="status">{added}</p>}
         {error && <p className="error">{error}</p>}
         {picker}
+        <p className="fda-keys muted small" aria-hidden="true"><kbd>/</kbd> search · <kbd>↑</kbd><kbd>↓</kbd> choose · <kbd>Enter</kbd> set amount · <kbd>+</kbd> add as usual</p>
       </section>
     );
   }

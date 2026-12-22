@@ -24,7 +24,8 @@ import AdjustSheet from "./AdjustSheet";
 import { comebackNow } from "../../lib/comeback";
 import { quoteFor } from "../../lib/quotes";
 import { currentBlockWeek } from "../../lib/blocks";
-import { FoodStats, FoodToday, RecentActivity, SessionTable, Trends } from "./DeskDash";
+import { FoodToday, RecentActivity, SessionTable, Trends } from "./DeskDash";
+import { DeskHead, DeskKpis, WeekStrip } from "./DeskOverview";
 import type { Session } from "../../lib/types";
 import { MODE_TEXT, isSickDay, sickRestDay, todayMode } from "../../lib/illness";
 
@@ -161,6 +162,37 @@ export default function Home({ data, onPreview, onPlan, goSettings, onScan, onSt
   );
   const sheet = <AdjustSheet open={adjust} onClose={() => setAdjust(false)} workouts={data.workouts} plannerOn={planner} />;
 
+  if (desktop) {
+    return (
+      <div className={`home dov${deload ? " deload" : ""}`}>
+        <DeskHead greet={greet} />
+        <DeskKpis data={data} onScan={onScan} onFood={() => onFood?.()} onSteps={onSteps} onCardio={onCardio} />
+        <WeekStrip data={data} onWorkout={onOpenWorkout} onSession={(x) => onOpenSession?.(x)} onPlan={onPlan}
+          flag={flag ? <span className="small dwk-flag"><span className={`coach-chip tone-${flag.tone}`}>Spacing</span> {flag.title}</span> : undefined} />
+        <div className="dh-grid">
+          <div className="dh-main">
+            {hero ? <SessionTable data={data} hero={hero} tag={heroTag} onOpen={() => onPreview(hero)} /> : (
+              <button className="panel dsess-empty" onClick={onPlan}>
+                <span className="kicker">Nothing planned</span>
+                <strong>Plan your week</strong>
+                <span className="small muted">Pick your training days and the coach fills them in.</span>
+              </button>
+            )}
+            {adjustBtn}
+            {sheet}
+            {side}
+            <Trends data={data} onOpen={(m) => onProgress?.(m)} />
+          </div>
+          <div className="dh-side">
+            <LowReadiness checkins={data.checkins} />
+            <FoodToday data={data} onOpen={() => onFood?.()} />
+            <RecentActivity data={data} onWorkout={onOpenWorkout} onSession={(x) => onOpenSession?.(x)} />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className={`home${deload ? " deload" : ""}`}>
       <div className="home-top">
@@ -211,40 +243,7 @@ export default function Home({ data, onPreview, onPlan, goSettings, onScan, onSt
       </section>
       )}
 
-      {desktop ? (
-        <div className="dh">
-          <div className="dh-stats">
-            <ReadinessTile checkins={data.checkins} onScan={onScan} />
-            <FoodStats data={data} onOpen={() => onFood?.()} />
-            <StepsTile data={data} onOpen={onSteps} />
-            <WaterTile data={data} onOpen={onSteps} />
-            <CardioTile data={data} onOpen={onCardio} />
-          </div>
-          <div className="dh-grid">
-            <div className="dh-main">
-
-              {hero ? <SessionTable data={data} hero={hero} onOpen={() => onPreview(hero)} /> : (
-                <button className="panel dsess-empty" onClick={onPlan}>
-                  <span className="kicker">Nothing planned</span>
-                  <strong>Plan your week</strong>
-                  <span className="small muted">Pick your training days and the coach fills them in.</span>
-                </button>
-              )}
-              {heroTag && <p className="small home-status">{heroTag}</p>}
-              {adjustBtn}
-              {sheet}
-              {side}
-              <Trends data={data} onOpen={(m) => onProgress?.(m)} />
-            </div>
-            <div className="dh-side">
-              <LowReadiness checkins={data.checkins} />
-              <FoodToday data={data} onOpen={() => onFood?.()} />
-              <RecentActivity data={data} onWorkout={onOpenWorkout} onSession={(x) => onOpenSession?.(x)} />
-              <DayQuote />
-            </div>
-          </div>
-        </div>
-      ) : (
+      {(
       <div className="home-grid">
           <div className="home-main">
   
@@ -398,27 +397,6 @@ function Spark({ pts }: { pts: number[] }) {
       <path d={d} fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
       <circle cx={ex} cy={ey} r="2.6" />
     </svg>
-  );
-}
-
-function ReadinessTile({ checkins, onScan }: { checkins: Checkin[]; onScan: (c: Checkin | null) => void }) {
-  const today = todaysCheckin(checkins);
-  if (!today) {
-    return (
-      <button className="tile tile-ready none" onClick={() => onScan(null)}>
-        <span className="tile-h">Readiness</span>
-        <span className="tile-v">Scan</span>
-        <span className="tile-s small">Tunes today's loads</span>
-      </button>
-    );
-  }
-  const a = adjustmentFor(today);
-  return (
-    <button className={`tile tile-ready band-${a.band}`} onClick={() => onScan(today)}>
-      <span className="tile-h">Readiness</span>
-      <span className="tile-v num">{today.score}</span>
-      <span className="tile-s small">{BAND_LABEL[a.band]}</span>
-    </button>
   );
 }
 

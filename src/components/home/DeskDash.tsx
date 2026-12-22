@@ -40,10 +40,10 @@ export function FoodStats({ data, onOpen }: { data: AppData; onOpen: () => void 
   );
 }
 
-interface ExRow { id: string; name: string; sets: string; last: string; target: ReactNode }
+interface ExRow { id: string; name: string; sets: string; last: string; target: ReactNode; status: string | null }
 
 /** The next session as a table: each exercise, what you did last time and the coach's target for this one. */
-export function SessionTable({ data, hero, onOpen }: { data: AppData; hero: HeroSession; onOpen: () => void }) {
+export function SessionTable({ data, hero, onOpen, tag }: { data: AppData; hero: HeroSession; onOpen: () => void; tag?: string | null }) {
   const base = plannedTemplate(hero.template, data.planned, hero.date);
   const t = applyTweaks(base, loadTweaks(hero.date, hero.template.id));
   const { exercises, workouts, templates, settings, checkins } = data;
@@ -66,11 +66,14 @@ export function SessionTable({ data, hero, onOpen }: { data: AppData; hero: Hero
       name: ex?.name ?? "Exercise",
       sets: `${te.sets} × ${reps(te.rep_min, te.rep_max)}`,
       last: top ? `${kg(top.weight_kg)} kg × ${top.reps}` : "–",
-      target: pr?.weight != null
-        ? <>{pr.headline.replace(/ @ RPE.*/, "")}{pr.status !== "build_reps" && pr.status !== "new" && <span className={`coach-chip tone-${STATUS_TONE[pr.status]}`} style={{ marginLeft: 6 }}>{STATUS_LABEL[pr.status]}</span>}</>
-        : <span className="muted">{te.target_rpe != null ? `RPE ${te.target_rpe}` : "Find your weight"}</span>,
+      target: pr?.weight != null ? pr.headline.replace(/ @ RPE.*/, "") : <span className="muted">{te.target_rpe != null ? `RPE ${te.target_rpe}` : "Find your weight"}</span>,
+      status: pr?.weight != null && pr.status !== "build_reps" && pr.status !== "new" ? pr.status : null,
     };
   });
+  // When every lift shares one coach status (e.g. all held for readiness), say it once above the table
+  const sts = rows.map((r) => r.status);
+  const shared = rows.length > 1 && sts[0] && sts.every((x) => x === sts[0]) ? sts[0] : null;
+  for (const r of rows) if (r.status && !shared) r.target = <>{r.target}<span className={`coach-chip tone-${STATUS_TONE[r.status as keyof typeof STATUS_TONE]}`} style={{ marginLeft: 6 }}>{STATUS_LABEL[r.status as keyof typeof STATUS_LABEL]}</span></>;
   const mins = estimateMinutes(t, settings.default_rest_sec);
   const sets = t.exercises.reduce((a, te) => a + te.sets, 0);
   return (
@@ -83,6 +86,12 @@ export function SessionTable({ data, hero, onOpen }: { data: AppData; hero: Hero
         <span className="small muted">≈ {mins} min · {t.exercises.length} exercises · {sets} sets</span>
         <span className="dsess-open">Open session ›</span>
       </button>
+      {(shared || tag) && (
+        <p className="dsess-note small">
+          {shared && <><span className={`coach-chip tone-${STATUS_TONE[shared as keyof typeof STATUS_TONE]}`}>{STATUS_LABEL[shared as keyof typeof STATUS_LABEL]}</span> All lifts today{scan && shared === "readiness_hold" ? `, readiness ${scan.score}` : ""}</>}
+          {shared && tag ? " · " : ""}{tag}
+        </p>
+      )}
       <DataTable label="Exercises in this session" rows={rows} rowKey={(r) => r.id} cols={[
         { key: "name", label: "Exercise", render: (r) => <strong>{r.name}</strong> },
         { key: "sets", label: "Sets", render: (r) => r.sets, width: "16%" },

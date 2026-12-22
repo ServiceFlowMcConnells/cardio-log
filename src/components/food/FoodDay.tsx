@@ -332,16 +332,23 @@ export default function FoodDay({ nutri, day, setDay, setNutri, onAdd, onTargets
         <button ref={(el) => { nowRow.current = el; }} onClick={() => { setOpen(null); setAddAt(hourTime(h)); }}><span className="num">{String(nowH).padStart(2, "0")}:{String(new Date().getMinutes()).padStart(2, "0")} · now</span><i aria-hidden="true" /><span>+ Log</span></button>
       </td></tr>
     );
+    const emptyAt = (h: number) => !(byHour.get(h)?.length) && !(isToday && h === nowH);
     for (let h = first; h <= last; h++) {
       const t = hourTime(h);
       const list = byHour.get(h) ?? [];
       if (!list.length) {
         if (isToday && h === nowH) { body.push(nowLine(h)); continue; }
+        // A run of empty hours collapses into one thin row; the add panel's time picker sets the exact hour
+        let end = h;
+        while (end < last && emptyAt(end + 1)) end++;
+        const on = !open && addAt >= t && addAt <= hourTime(end);
+        const label = end > h ? `${t}–${hourTime(end)}` : t;
         body.push(
-          <tr key={t} className={`ft-empty${addAt === t && !open ? " on" : ""}`} onClick={() => { setOpen(null); setAddAt(t); }} tabIndex={0} onKeyDown={(ev) => { if (ev.key === "Enter") { setOpen(null); setAddAt(t); } }} aria-label={`Log food at ${t}`}>
-            <td /><td className="num">{t}</td><td colSpan={7}>+ add</td>
+          <tr key={t} className={`ft-empty${on ? " on" : ""}`} onClick={() => { setOpen(null); setAddAt(t); }} tabIndex={0} onKeyDown={(ev) => { if (ev.key === "Enter") { setOpen(null); setAddAt(t); } }} aria-label={`Log food at ${t}`}>
+            <td /><td className="num ft-range">{label}</td><td colSpan={7}><span className="ft-add">+ Add food</span></td>
           </tr>,
         );
+        h = end;
         continue;
       }
       const sub = sumMacros(list);
