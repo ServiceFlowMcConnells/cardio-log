@@ -3,7 +3,10 @@
 import { useEffect, useState } from "react";
 import { todayYmd } from "./nutrition";
 
-export interface Quote { text: string; by: string; src: string }
+import type { QuoteStyle } from "./types";
+
+/** A quote. Japanese ones also carry the word itself: kanji, its romanised reading, and the literal meaning. */
+export interface Quote { text: string; by: string; src: string; jp?: { kanji: string; romaji: string; meaning: string } }
 
 export const QUOTES: Quote[] = [
   { text: "Waste no more time arguing what a good man should be. Be one.", by: "Marcus Aurelius", src: "Meditations 10.16" },
@@ -48,22 +51,73 @@ export const QUOTES: Quote[] = [
   { text: "Well-being is attained little by little, and is no little thing itself.", by: "Zeno", src: "in Diogenes Laertius 7.26" },
 ];
 
+// Japanese words and lines on discipline, in the spirit of budō. Musashi's lines are from The Book of Five Rings
+// and the Dokkōdō (1645): the Japanese is public domain, the English renderings here are our own, so they're marked
+// "after". Interpretations of a concept are credited to the concept, never to a person. Same rules as above.
+const JP = (kanji: string, romaji: string, meaning: string, text: string, by: string, src: string): Quote => ({ text, by, src, jp: { kanji, romaji, meaning } });
+export const JAPANESE: Quote[] = [
+  JP("克己心", "Kokkishin", "a mind that conquers the self", "The most worthy opponent is yourself.", "Japanese concept", "Budō"),
+  JP("鍛錬", "Tanren", "forging and refining", "A thousand days of practice to forge, ten thousand days to refine.", "Miyamoto Musashi", "after The Book of Five Rings"),
+  JP("平常心", "Heijōshin", "everyday mind", "Let your mind in the hardest moment be no different from your mind on an ordinary day.", "Miyamoto Musashi", "after The Book of Five Rings"),
+  JP("昨日の我に勝ち", "Kinō no ware ni kachi", "win over yesterday's self", "Today, beat the person you were yesterday.", "Miyamoto Musashi", "after The Book of Five Rings"),
+  JP("後悔をせず", "Kōkai wo sezu", "without regret", "Do not regret what you have done.", "Miyamoto Musashi", "after the Dokkōdō"),
+  JP("身を浅く思い", "Mi wo asaku omoi", "think lightly of yourself", "Think lightly of yourself and deeply of the world.", "Miyamoto Musashi", "after the Dokkōdō"),
+  JP("役に立たぬ事をせず", "Yaku ni tatanu koto wo sezu", "do nothing without use", "Do nothing that is of no use.", "Miyamoto Musashi", "after The Book of Five Rings"),
+  JP("僅かな事にも気を付く", "Wazuka na koto ni mo ki wo tsuku", "mind even the small things", "Pay attention even to the smallest things.", "Miyamoto Musashi", "after The Book of Five Rings"),
+  JP("初心忘るべからず", "Shoshin wasuru bekarazu", "never forget the beginner's mind", "However far you come, keep the mind you started with.", "Zeami", "after the Kakyō"),
+  JP("初心", "Shoshin", "beginner's mind", "Come to a familiar lift as if learning it for the first time.", "Japanese concept", "Zen"),
+  JP("不動心", "Fudōshin", "immovable mind", "Stay steady. Let nothing knock you off the path.", "Japanese concept", "Budō"),
+  JP("残心", "Zanshin", "remaining mind", "Finish every rep with the attention you started it with.", "Japanese concept", "Budō"),
+  JP("無心", "Mushin", "no mind", "Train until the movement needs no thought.", "Japanese concept", "Zen"),
+  JP("修行", "Shugyō", "disciplined practice", "The training is the path.", "Japanese concept", "Budō"),
+  JP("精進", "Shōjin", "devoted effort", "Steady effort, day after day, is the whole secret.", "Japanese concept", "Zen"),
+  JP("守破離", "Shuhari", "keep, break, leave", "Follow the program, master it, then make it your own.", "Japanese concept", "Budō"),
+  JP("改善", "Kaizen", "change for the better", "Half a kilo, one more rep, one better day.", "Japanese concept", ""),
+  JP("頑張る", "Ganbaru", "to hold firm", "Keep going, with everything you have.", "Japanese word", ""),
+  JP("根性", "Konjō", "true grit", "Grit is built one hard set at a time.", "Japanese word", ""),
+  JP("気合", "Kiai", "gathered spirit", "Bring your full spirit to the heavy set.", "Japanese concept", "Budō"),
+  JP("一所懸命", "Isshō kenmei", "with all you have, in one place", "Give this one thing everything you have.", "Japanese phrase", ""),
+  JP("一期一会", "Ichigo ichie", "one time, one meeting", "This session will never come again. Make it count.", "Japanese phrase", "Tea ceremony"),
+  JP("有言実行", "Yūgen jikkō", "say it, then do it", "Say what you will do, then do it.", "Japanese phrase", ""),
+  JP("文武両道", "Bunbu ryōdō", "the pen and the sword together", "Train the body and the mind side by side.", "Japanese concept", "Budō"),
+  JP("七転び八起き", "Nanakorobi yaoki", "fall seven times, rise eight", "A missed day is only a fall. Rise again.", "Japanese proverb", ""),
+  JP("継続は力なり", "Keizoku wa chikara nari", "continuing is strength", "Consistency is strength.", "Japanese proverb", ""),
+  JP("石の上にも三年", "Ishi no ue ni mo sannen", "three years on a stone", "Even a cold stone warms if you sit on it long enough. Patience pays.", "Japanese proverb", ""),
+  JP("塵も積もれば山となる", "Chiri mo tsumoreba yama to naru", "piled-up dust becomes a mountain", "Small sessions, stacked up, become something big.", "Japanese proverb", ""),
+  JP("千里の道も一歩から", "Senri no michi mo ippo kara", "a thousand-ri road starts with one step", "Every long road starts with today's step.", "Japanese proverb", ""),
+  JP("一日一歩", "Ichinichi ippo", "one step a day", "One step forward, every day.", "Japanese phrase", ""),
+];
+
 // A fixed shuffle so authors are mixed, then one a day in that order: no repeats until the list goes round
-const ORDER = (() => {
-  const idx = QUOTES.map((_, i) => i);
-  let s = 20261211;
+function shuffled(n: number, seed: number): number[] {
+  const idx = Array.from({ length: n }, (_, i) => i);
+  let s = seed;
   for (let i = idx.length - 1; i > 0; i--) {
     s = (s * 1103515245 + 12345) % 2147483648;
     const j = s % (i + 1);
     [idx[i], idx[j]] = [idx[j], idx[i]];
   }
   return idx;
-})();
+}
+const ORDER = shuffled(QUOTES.length, 20261211);
+const JP_ORDER = shuffled(JAPANESE.length, 20261223);
+/** "Musashi · after The Book of Five Rings", or just "Japanese proverb" when there's no source to name. */
+export const quoteCredit = (q: Quote) => (q.src ? `${q.by} · ${q.src}` : q.by);
+const pick = (list: Quote[], order: number[], n: number) => list[order[((n % order.length) + order.length) % order.length]];
 
-export function quoteFor(day: string = todayYmd()): Quote {
+/** A stable coin flip per day (looks random, no pattern), so "both" mixes the two lists unpredictably. */
+function coin(n: number): boolean {
+  let h = (n ^ 0x9e3779b9) >>> 0;
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0;
+  return ((h ^ (h >>> 16)) & 1) === 1;
+}
+
+export function quoteFor(day: string = todayYmd(), style: QuoteStyle = "stoic"): Quote {
   const [y, m, d] = day.split("-").map(Number);
   const n = Math.floor(Date.UTC(y, m - 1, d) / 86400000);
-  return QUOTES[ORDER[((n % ORDER.length) + ORDER.length) % ORDER.length]];
+  const jp = style === "japanese" || (style === "both" && coin(n));
+  return jp ? pick(JAPANESE, JP_ORDER, n) : pick(QUOTES, ORDER, n);
 }
 
 // The morning splash: the first open after 7am each day, on the phone. Remembered on this device.

@@ -22,7 +22,8 @@ import { useDesktop } from "../../lib/desktop";
 import Chevrons from "../Chevrons";
 import AdjustSheet from "./AdjustSheet";
 import { comebackNow } from "../../lib/comeback";
-import { quoteFor } from "../../lib/quotes";
+import { quoteCredit, quoteFor } from "../../lib/quotes";
+import type { QuoteStyle } from "../../lib/types";
 import { currentBlockWeek } from "../../lib/blocks";
 import { FoodToday, RecentActivity, SessionTable, Trends } from "./DeskDash";
 import { DeskHead, DeskKpis, WeekStrip } from "./DeskOverview";
@@ -165,7 +166,7 @@ export default function Home({ data, onPreview, onPlan, goSettings, onScan, onSt
   if (desktop) {
     return (
       <div className={`home dov${deload ? " deload" : ""}`}>
-        <DeskHead greet={greet} />
+        <DeskHead greet={greet} style={data.settings.quote_style} />
         <DeskKpis data={data} onScan={onScan} onFood={() => onFood?.()} onSteps={onSteps} onCardio={onCardio} />
         <WeekStrip data={data} onWorkout={onOpenWorkout} onSession={(x) => onOpenSession?.(x)} onPlan={onPlan}
           flag={flag ? <span className="small dwk-flag"><span className={`coach-chip tone-${flag.tone}`}>Spacing</span> {flag.title}</span> : undefined} />
@@ -268,7 +269,7 @@ export default function Home({ data, onPreview, onPlan, goSettings, onScan, onSt
               <CardioTile data={data} onOpen={onCardio} />
             </div>
             <LowReadiness checkins={data.checkins} />
-            <DayQuote />
+            <DayQuote style={data.settings.quote_style} />
           </div>
         </div>
       )}
@@ -326,12 +327,13 @@ function heroBlock(label: string): string {
   return bw ? ` · ${bw.block.name.split(" · ")[0]} · ${bw.deload ? "deload" : `W${bw.index + 1}`}` : "";
 }
 
-function DayQuote() {
-  const q = quoteFor();
+function DayQuote({ style }: { style?: QuoteStyle }) {
+  const q = quoteFor(undefined, style);
   return (
     <figure className="dq">
+      {q.jp && <div className="dq-jp"><span lang="ja">{q.jp.kanji}</span> <b>{q.jp.romaji}</b> · {q.jp.meaning}</div>}
       <blockquote>“{q.text}”</blockquote>
-      <figcaption>{q.by} · {q.src}</figcaption>
+      <figcaption>{quoteCredit(q)}</figcaption>
     </figure>
   );
 }

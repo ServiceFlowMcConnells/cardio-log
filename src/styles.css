@@ -2664,3 +2664,13 @@ body.kb-open .live-bar:not(.desk) { display: none; }
 .app.desk .set-cols { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; align-items: start; max-width: 1180px; }
 .app.desk .set-side { display: grid; gap: 16px; align-content: start; }
 .app.desk .set-side > .section { margin-top: 0; }
+
+/* Daily quote: Japanese words (kanji, reading, meaning) */
+.qs-jp { display: grid; gap: 6px; margin: 0 0 16px; }
+.qs-kanji { font-size: 3rem; font-weight: 700; line-height: 1.05; letter-spacing: 0.04em; color: var(--signal); font-family: "Noto Serif JP", "Noto Serif CJK JP", "Hiragino Mincho ProN", "Yu Mincho", serif; }
+.qs-romaji { font-size: 0.95rem; color: var(--muted); }
+.qs-romaji b { color: var(--ink); font-weight: 700; }
+.dq-jp { font-size: 0.85rem; color: var(--muted); }
+.dq-jp span[lang="ja"] { font-weight: 700; color: var(--signal); }
+.dq-jp b { color: var(--ink); }
+.qset-seg { background: var(--ground); }

@@ -56,6 +56,7 @@ export async function loadSettings(): Promise<Settings> {
     step_target: data.step_target ?? DEFAULT_SETTINGS.step_target,
     water_target_ml: data.water_target_ml ?? DEFAULT_SETTINGS.water_target_ml,
     water_increment_ml: data.water_increment_ml ?? DEFAULT_SETTINGS.water_increment_ml,
+    quote_style: data.quote_style ?? DEFAULT_SETTINGS.quote_style,
   };
 }
 

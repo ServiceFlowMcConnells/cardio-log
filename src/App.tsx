@@ -818,7 +818,7 @@ export default function App() {
       <MeditationSheet open={meditate} onClose={() => setMeditate(false)}
         onSaved={(t) => { setToast(t); window.setTimeout(() => setToast(null), 2500); }} />
       {toast && <div className="toast" role="status">{toast}</div>}
-      {splash && view.k !== "workout" && view.k !== "cardio" && <MorningSplash onDone={closeSplash} />}
+      {splash && view.k !== "workout" && view.k !== "cardio" && <MorningSplash style={data.settings.quote_style} onDone={closeSplash} />}
     </>
   );
 }

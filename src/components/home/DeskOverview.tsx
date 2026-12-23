@@ -11,7 +11,8 @@ import { emptyWeek, groupByWeek, sessionMinutes, zoneFor } from "../../lib/calc"
 import { addDays as addYmd, dayTotals, targetFor, todayYmd } from "../../lib/nutrition";
 import { WATER_AMOUNTS, addWater, deleteWater, litres, totalOn, useWater, type WaterEntry } from "../../lib/hydration";
 import { writeWaterToHealth } from "../../lib/health";
-import { quoteFor } from "../../lib/quotes";
+import { quoteCredit, quoteFor } from "../../lib/quotes";
+import type { QuoteStyle } from "../../lib/types";
 import { PLAN_MACHINE_LABEL } from "../../lib/cardioPlan";
 
 /* Desktop dashboard: a page header, one strip of key numbers with 7-day trends, and the week at a glance. */
@@ -185,8 +186,8 @@ export function WeekStrip({ data, onWorkout, onSession, onPlan, flag }: { data: 
 const Tick = () => <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 
 /** Greeting, date and the day's quote, as the page header. */
-export function DeskHead({ greet }: { greet: string }) {
-  const q = quoteFor();
+export function DeskHead({ greet, style }: { greet: string; style?: QuoteStyle }) {
+  const q = quoteFor(undefined, style);
   return (
     <header className="dov-head">
       <div>
@@ -194,8 +195,9 @@ export function DeskHead({ greet }: { greet: string }) {
         <p className="muted">{new Date().toLocaleDateString("en-IE", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</p>
       </div>
       <figure className="dov-quote">
+        {q.jp && <div className="dq-jp"><span lang="ja">{q.jp.kanji}</span> <b>{q.jp.romaji}</b> · {q.jp.meaning}</div>}
         <blockquote>“{q.text}”</blockquote>
-        <figcaption>{q.by}</figcaption>
+        <figcaption>{quoteCredit(q)}</figcaption>
       </figure>
     </header>
   );

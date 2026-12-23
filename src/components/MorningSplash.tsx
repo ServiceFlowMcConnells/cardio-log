@@ -1,9 +1,10 @@
 import { useEffect } from "react";
-import { quoteFor } from "../lib/quotes";
+import { quoteCredit, quoteFor } from "../lib/quotes";
+import type { QuoteStyle } from "../lib/types";
 
 /** Full-screen welcome on the first open after 7am: the date, a greeting and the day's quote. */
-export default function MorningSplash({ onDone }: { onDone: () => void }) {
-  const q = quoteFor();
+export default function MorningSplash({ onDone, style }: { onDone: () => void; style?: QuoteStyle }) {
+  const q = quoteFor(undefined, style);
   useEffect(() => {
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -17,8 +18,14 @@ export default function MorningSplash({ onDone }: { onDone: () => void }) {
       <div className="qs-top"><span className="qs-brand">RLNTLS</span><span className="qs-date">{date}</span></div>
       <div className="qs-mid">
         <h1 className="qs-greet">{greet}</h1>
+        {q.jp && (
+          <div className="qs-jp">
+            <span className="qs-kanji" lang="ja">{q.jp.kanji}</span>
+            <span className="qs-romaji"><b>{q.jp.romaji}</b> · {q.jp.meaning}</span>
+          </div>
+        )}
         <p className="qs-q">{q.text}</p>
-        <div className="qs-by">{q.by} · {q.src}</div>
+        <div className="qs-by">{quoteCredit(q)}</div>
       </div>
       <div className="qs-bot"><button className="btn primary block" onClick={onDone}>Start the day</button></div>
     </div>
