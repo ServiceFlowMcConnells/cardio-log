@@ -2675,3 +2675,6 @@ body.kb-open .live-bar:not(.desk) { display: none; }
 .dq-jp span[lang="ja"] { font-weight: 700; color: var(--signal); }
 .dq-jp b { color: var(--ink); }
 .qset-seg { background: var(--ground); }
+.app.desk ~ .qs, .desk-shell .qs { z-index: 300; }
+.desk-shell .qs-mid { justify-self: center; width: min(560px, 100%); }
+.desk-shell .qs-bot { justify-self: center; width: min(420px, 100%); }

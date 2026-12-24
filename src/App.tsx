@@ -759,6 +759,7 @@ export default function App() {
                 onSaved={(t) => { setToast(t); window.setTimeout(() => setToast(null), 2500); }} />
             </div>
             <CommandPalette open={cmdk} onClose={() => setCmdk(false)} items={cmdItems} />
+            {splash && <MorningSplash style={data.settings.quote_style} onDone={closeSplash} />}
             {toast && <div className="toast" role="status">{toast}</div>}
           </div>
         </DeskRangeContext.Provider>

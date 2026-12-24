@@ -1,7 +1,7 @@
 import { useState } from "react";
 import type { QuoteStyle, Settings } from "../lib/types";
 import { saveSettings } from "../lib/data";
-import { quoteCredit, quoteFor } from "../lib/quotes";
+import { quoteCredit, quoteFor, replaySplash } from "../lib/quotes";
 
 const OPTIONS: { id: QuoteStyle; label: string; note: string }[] = [
   { id: "stoic", label: "Stoic", note: "Marcus Aurelius, Seneca and Epictetus." },
@@ -35,6 +35,7 @@ export default function QuoteSettings({ settings, onSaved }: { settings: Setting
         <span className="muted">Today: </span>
         {today.jp && <><span lang="ja">{today.jp.kanji}</span> <b>{today.jp.romaji}</b> · </>}“{today.text}” <span className="muted">{quoteCredit(today)}</span>
       </p>
+      <button type="button" className="btn ghost block" onClick={replaySplash}>Show this morning's screen</button>
       {msg && <p className={`small ${msg.ok ? "muted" : "error"}`} style={{ margin: 0 }}>{msg.text}</p>}
     </section>
   );

@@ -129,9 +129,19 @@ export function splashDue(now = new Date()): boolean {
 }
 export function splashSeen(): void { try { localStorage.setItem(KEY, todayYmd()); } catch { /* storage off: it just shows again */ } }
 
+const REPLAY = "rlntls:splash-replay";
+/** Show today's morning screen again. */
+export function replaySplash(): void { window.dispatchEvent(new Event(REPLAY)); }
+
 /** True while the splash should show; re-checks when the app comes back to the front (it may stay open overnight). */
 export function useSplash(enabled: boolean): [boolean, () => void] {
   const [due, setDue] = useState(() => enabled && splashDue());
+  // Settings > Daily quote can bring the screen back at any time (phone or website)
+  useEffect(() => {
+    const show = () => setDue(true);
+    window.addEventListener(REPLAY, show);
+    return () => window.removeEventListener(REPLAY, show);
+  }, []);
   useEffect(() => {
     if (!enabled) { setDue(false); return; }
     const check = () => { if (document.visibilityState === "visible" && splashDue()) setDue(true); };
