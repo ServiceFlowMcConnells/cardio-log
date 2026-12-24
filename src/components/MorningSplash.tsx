@@ -20,8 +20,8 @@ export default function MorningSplash({ onDone, style }: { onDone: () => void; s
         <h1 className="qs-greet">{greet}</h1>
         {q.jp && (
           <div className="qs-jp">
-            <span className="qs-kanji" lang="ja">{q.jp.kanji}</span>
-            <span className="qs-romaji"><b>{q.jp.romaji}</b> · {q.jp.meaning}</span>
+            <span className={`qs-kanji${[...q.jp.kanji].length > 5 ? " long" : ""}`} lang="ja">{q.jp.kanji}</span>
+            <span className="qs-romaji"><b>{q.jp.romaji}</b></span>
           </div>
         )}
         <p className="qs-q">{q.text}</p>

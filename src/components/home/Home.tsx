@@ -331,7 +331,7 @@ function DayQuote({ style }: { style?: QuoteStyle }) {
   const q = quoteFor(undefined, style);
   return (
     <figure className="dq">
-      {q.jp && <div className="dq-jp"><span lang="ja">{q.jp.kanji}</span> <b>{q.jp.romaji}</b> · {q.jp.meaning}</div>}
+      {q.jp && <div className="dq-jp"><span lang="ja">{q.jp.kanji}</span> <b>{q.jp.romaji}</b></div>}
       <blockquote>“{q.text}”</blockquote>
       <figcaption>{quoteCredit(q)}</figcaption>
     </figure>

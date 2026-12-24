@@ -195,7 +195,7 @@ export function DeskHead({ greet, style }: { greet: string; style?: QuoteStyle }
         <p className="muted">{new Date().toLocaleDateString("en-IE", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</p>
       </div>
       <figure className="dov-quote">
-        {q.jp && <div className="dq-jp"><span lang="ja">{q.jp.kanji}</span> <b>{q.jp.romaji}</b> · {q.jp.meaning}</div>}
+        {q.jp && <div className="dq-jp"><span lang="ja">{q.jp.kanji}</span> <b>{q.jp.romaji}</b></div>}
         <blockquote>“{q.text}”</blockquote>
         <figcaption>{quoteCredit(q)}</figcaption>
       </figure>

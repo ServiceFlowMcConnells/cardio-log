@@ -2669,6 +2669,7 @@ body.kb-open .live-bar:not(.desk) { display: none; }
 .qs-jp { display: grid; gap: 6px; margin: 0 0 16px; }
 .qs-kanji { font-size: 3rem; font-weight: 700; line-height: 1.05; letter-spacing: 0.04em; color: var(--signal); font-family: "Noto Serif JP", "Noto Serif CJK JP", "Hiragino Mincho ProN", "Yu Mincho", serif; }
 .qs-romaji { font-size: 0.95rem; color: var(--muted); }
+.qs-kanji.long { font-size: 2rem; }
 .qs-romaji b { color: var(--ink); font-weight: 700; }
 .dq-jp { font-size: 0.85rem; color: var(--muted); }
 .dq-jp span[lang="ja"] { font-weight: 700; color: var(--signal); }
