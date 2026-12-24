@@ -86,6 +86,14 @@ export const JAPANESE: Quote[] = [
   JP("前進", "Zenshin", "moving forward", "Forward, even if only a little.", "Japanese word", ""),
   JP("不屈", "Fukutsu", "unbending", "Bend if you must, but never break.", "Japanese word", ""),
   JP("心技体", "Shin-gi-tai", "mind, technique, body", "Mind, technique and body, trained as one.", "Japanese concept", "Budō"),
+  JP("己に勝つ", "Onore ni katsu", "win over yourself", "Today, beat the person you were yesterday.", "Miyamoto Musashi", "after The Book of Five Rings"),
+  JP("悔いなし", "Kui nashi", "no regrets", "Do not regret what you have done.", "Miyamoto Musashi", "after the Dokkōdō"),
+  JP("謙虚", "Kenkyo", "humility", "Think lightly of yourself and deeply of the world.", "Miyamoto Musashi", "after the Dokkōdō"),
+  JP("無駄なし", "Muda nashi", "no waste", "Do nothing that is of no use.", "Miyamoto Musashi", "after The Book of Five Rings"),
+  JP("細心", "Saishin", "close attention", "Pay attention even to the smallest things.", "Miyamoto Musashi", "after The Book of Five Rings"),
+  JP("七転八起", "Shichiten hakki", "fall seven times, rise eight", "A missed day is only a fall. Rise again.", "Japanese proverb", ""),
+  JP("辛抱", "Shinbō", "patient endurance", "Even a cold stone warms if you sit on it long enough. Patience pays.", "Japanese word", ""),
+  JP("積小為大", "Sekishō idai", "small things make big things", "Small sessions, stacked up, become something big.", "Ninomiya Sontoku", ""),
 ];
 
 // A fixed shuffle so authors are mixed, then one a day in that order: no repeats until the list goes round
