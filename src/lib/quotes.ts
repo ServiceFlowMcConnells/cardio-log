@@ -51,7 +51,7 @@ export const QUOTES: Quote[] = [
   { text: "Well-being is attained little by little, and is no little thing itself.", by: "Zeno", src: "in Diogenes Laertius 7.26" },
 ];
 
-// Japanese words and lines on discipline, in the spirit of budō. Musashi's lines are from The Book of Five Rings
+// Japanese words on discipline, in the spirit of budō, kept short (four characters at most). Musashi's lines are from The Book of Five Rings
 // and the Dokkōdō (1645): the Japanese is public domain, the English renderings here are our own, so they're marked
 // "after". Interpretations of a concept are credited to the concept, never to a person. Same rules as above.
 const JP = (kanji: string, romaji: string, meaning: string, text: string, by: string, src: string): Quote => ({ text, by, src, jp: { kanji, romaji, meaning } });
@@ -59,12 +59,6 @@ export const JAPANESE: Quote[] = [
   JP("克己心", "Kokkishin", "a mind that conquers the self", "The most worthy opponent is yourself.", "Japanese concept", "Budō"),
   JP("鍛錬", "Tanren", "forging and refining", "A thousand days of practice to forge, ten thousand days to refine.", "Miyamoto Musashi", "after The Book of Five Rings"),
   JP("平常心", "Heijōshin", "everyday mind", "Let your mind in the hardest moment be no different from your mind on an ordinary day.", "Miyamoto Musashi", "after The Book of Five Rings"),
-  JP("昨日の我に勝ち", "Kinō no ware ni kachi", "win over yesterday's self", "Today, beat the person you were yesterday.", "Miyamoto Musashi", "after The Book of Five Rings"),
-  JP("後悔をせず", "Kōkai wo sezu", "without regret", "Do not regret what you have done.", "Miyamoto Musashi", "after the Dokkōdō"),
-  JP("身を浅く思い", "Mi wo asaku omoi", "think lightly of yourself", "Think lightly of yourself and deeply of the world.", "Miyamoto Musashi", "after the Dokkōdō"),
-  JP("役に立たぬ事をせず", "Yaku ni tatanu koto wo sezu", "do nothing without use", "Do nothing that is of no use.", "Miyamoto Musashi", "after The Book of Five Rings"),
-  JP("僅かな事にも気を付く", "Wazuka na koto ni mo ki wo tsuku", "mind even the small things", "Pay attention even to the smallest things.", "Miyamoto Musashi", "after The Book of Five Rings"),
-  JP("初心忘るべからず", "Shoshin wasuru bekarazu", "never forget the beginner's mind", "However far you come, keep the mind you started with.", "Zeami", "after the Kakyō"),
   JP("初心", "Shoshin", "beginner's mind", "Come to a familiar lift as if learning it for the first time.", "Japanese concept", "Zen"),
   JP("不動心", "Fudōshin", "immovable mind", "Stay steady. Let nothing knock you off the path.", "Japanese concept", "Budō"),
   JP("残心", "Zanshin", "remaining mind", "Finish every rep with the attention you started it with.", "Japanese concept", "Budō"),
@@ -80,12 +74,18 @@ export const JAPANESE: Quote[] = [
   JP("一期一会", "Ichigo ichie", "one time, one meeting", "This session will never come again. Make it count.", "Japanese phrase", "Tea ceremony"),
   JP("有言実行", "Yūgen jikkō", "say it, then do it", "Say what you will do, then do it.", "Japanese phrase", ""),
   JP("文武両道", "Bunbu ryōdō", "the pen and the sword together", "Train the body and the mind side by side.", "Japanese concept", "Budō"),
-  JP("七転び八起き", "Nanakorobi yaoki", "fall seven times, rise eight", "A missed day is only a fall. Rise again.", "Japanese proverb", ""),
-  JP("継続は力なり", "Keizoku wa chikara nari", "continuing is strength", "Consistency is strength.", "Japanese proverb", ""),
-  JP("石の上にも三年", "Ishi no ue ni mo sannen", "three years on a stone", "Even a cold stone warms if you sit on it long enough. Patience pays.", "Japanese proverb", ""),
-  JP("塵も積もれば山となる", "Chiri mo tsumoreba yama to naru", "piled-up dust becomes a mountain", "Small sessions, stacked up, become something big.", "Japanese proverb", ""),
-  JP("千里の道も一歩から", "Senri no michi mo ippo kara", "a thousand-ri road starts with one step", "Every long road starts with today's step.", "Japanese proverb", ""),
   JP("一日一歩", "Ichinichi ippo", "one step a day", "One step forward, every day.", "Japanese phrase", ""),
+  JP("努力", "Doryoku", "effort", "Effort, repeated, becomes strength.", "Japanese word", ""),
+  JP("忍耐", "Nintai", "perseverance", "The hard sets are where the change happens.", "Japanese word", ""),
+  JP("稽古", "Keiko", "practice", "Show up and practise. That is the whole art.", "Japanese concept", "Budō"),
+  JP("集中", "Shūchū", "concentration", "One set, one focus.", "Japanese word", ""),
+  JP("覚悟", "Kakugo", "resolve", "Decide before you start, and the doubt is gone.", "Japanese concept", "Budō"),
+  JP("自制", "Jisei", "self-control", "Choose what you want most over what you want now.", "Japanese word", ""),
+  JP("克服", "Kokufuku", "overcoming", "What was hard last month is today's warm-up.", "Japanese word", ""),
+  JP("継続", "Keizoku", "continuing", "Consistency is strength.", "Japanese word", ""),
+  JP("前進", "Zenshin", "moving forward", "Forward, even if only a little.", "Japanese word", ""),
+  JP("不屈", "Fukutsu", "unbending", "Bend if you must, but never break.", "Japanese word", ""),
+  JP("心技体", "Shin-gi-tai", "mind, technique, body", "Mind, technique and body, trained as one.", "Japanese concept", "Budō"),
 ];
 
 // A fixed shuffle so authors are mixed, then one a day in that order: no repeats until the list goes round
