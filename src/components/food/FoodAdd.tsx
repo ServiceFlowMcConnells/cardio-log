@@ -79,7 +79,11 @@ export default function FoodAdd({ nutri, day, time: time0, setNutri, onDone, onN
   const recipesById = useMemo(() => new Map(nutri.recipes.map((r) => [r.id, r])), [nutri.recipes]);
   const usage = useMemo(() => foodUsage(nutri.log), [nutri.log]);
   const recents = useMemo(() => recentItems(nutri.log, nutri.foods, nutri.recipes), [nutri]);
-  const myFoods = useMemo(() => nutri.foods.filter((f) => !f.archived).sort((a, b) => Number(b.favorite) - Number(a.favorite) || a.name.localeCompare(b.name)), [nutri.foods]);
+  // My foods: everything you've saved, most recently used first (never-logged ones last, A to Z)
+  const myFoods = useMemo(() => nutri.foods.filter((f) => !f.archived).sort((a, b) => {
+    const la = usage.get(a.id)?.last ?? "", lb = usage.get(b.id)?.last ?? "";
+    return lb.localeCompare(la) || (usage.get(b.id)?.uses ?? 0) - (usage.get(a.id)?.uses ?? 0) || a.name.localeCompare(b.name);
+  }), [nutri.foods, usage]);
   const recipes = useMemo(() => [...nutri.recipes].sort((a, b) => Number(b.favorite) - Number(a.favorite) || a.name.localeCompare(b.name)), [nutri.recipes]);
 
   const macrosOfItem = (it: PlateItem): Macros | null => {
@@ -283,6 +287,7 @@ export default function FoodAdd({ nutri, day, time: time0, setNutri, onDone, onN
 
   const chips = (
     <div className="chip-row">
+      <button className="fchip" onClick={() => { setQuery(""); setTab("saved"); }}>My foods</button>
       <button className="fchip" onClick={() => setQuick(true)}>Quick add</button>
       <button className="fchip" onClick={() => onNewFood(query.trim())}>New food from a label</button>
       <button className="fchip" onClick={onNewRecipe}>New recipe</button>
@@ -416,6 +421,7 @@ export default function FoodAdd({ nutri, day, time: time0, setNutri, onDone, onN
           {searching && (
             <div className="fa-tabs" role="toolbar" aria-label="Ways to add">
               <button onClick={() => setScanReq((n) => n + 1)}>Scan</button>
+              <button className={!query.trim() && tab === "saved" ? "on" : ""} aria-pressed={!query.trim() && tab === "saved"} onClick={() => { setQuery(""); setTab("saved"); }}>My foods</button>
               <button onClick={() => setQuick(true)}>Quick add</button>
               <button onClick={() => onNewFood(query.trim())}>New food</button>
               <button onClick={onNewRecipe}>New recipe</button>

@@ -1049,6 +1049,7 @@ select.input { appearance: auto; }
 .fa-tabs::-webkit-scrollbar { display: none; }
 .fa-tabs button { flex: none; border: 0; background: none; color: var(--ink); font: inherit; font-size: 0.88rem; font-weight: 600; padding: 6px 10px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
 .fa-tabs button:active { background: var(--ground); }
+.fa-tabs button.on { background: var(--ink); color: var(--panel); }
 .fa-plate .plate { margin-top: 4px; }
 .fa-plate .plate-top, .fa-plate .plate-bars, .fa-plate .plate-actions { display: none; }
 .fa-plate .plate-h { margin-top: 4px; }
