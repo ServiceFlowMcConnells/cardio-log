@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState, useMemo } from "react";
 import { useHistoryTrap } from "./lib/backNav";
 import { DesktopContext, useDesktopMedia } from "./lib/desktop";
 import { parsePath, pathFor, titleFor } from "./lib/deskRoute";
+import { cachedQuoteStyle, rememberQuoteStyle } from "./lib/quotes";
 import { setWeekStart } from "./lib/dates";
 import Sidebar, { NAV_LABEL, type DeskNav } from "./components/Sidebar";
 import { useTheme } from "./lib/theme";
@@ -138,6 +139,9 @@ export default function App() {
   const setPlannerOn = (on: boolean) => { setPlannerOnState(on); try { localStorage.setItem("rlntls:planner", on ? "on" : "off"); } catch { /* private mode */ } };
   const data = useMemo(() => (plannerOn ? raw : { ...raw, planned: [], plannedCardio: [] }), [raw, plannerOn]);
   const [loaded, setLoaded] = useState(false);
+  // The morning quote's list: the saved setting once loaded, this device's remembered choice before that.
+  // With neither (first run on a device), the screen waits for settings rather than showing the wrong list.
+  const quoteStyle = loaded ? data.settings.quote_style : cachedQuoteStyle();
   const [loadError, setLoadError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("week");
   const [view, setView] = useState<View>(initialView);
@@ -288,6 +292,7 @@ export default function App() {
     }, (items) => { for (const i of items) void writeWaterToHealth(i.ml, i.logged_at); });
   }, [userId, loaded]);
   useEffect(() => { if (loaded) widgetSettingsChanged(data.settings); }, [loaded, data.settings]);
+  useEffect(() => { if (loaded) rememberQuoteStyle(data.settings.quote_style); }, [loaded, data.settings.quote_style]);
 
   // Desktop website: each main screen has its own address (back/forward, bookmarks, refresh)
   const routeReady = useRef(false);
@@ -759,7 +764,7 @@ export default function App() {
                 onSaved={(t) => { setToast(t); window.setTimeout(() => setToast(null), 2500); }} />
             </div>
             <CommandPalette open={cmdk} onClose={() => setCmdk(false)} items={cmdItems} />
-            {splash && <MorningSplash style={data.settings.quote_style} onDone={closeSplash} />}
+            {splash && quoteStyle && <MorningSplash style={quoteStyle} onDone={closeSplash} />}
             {toast && <div className="toast" role="status">{toast}</div>}
           </div>
         </DeskRangeContext.Provider>
@@ -819,7 +824,7 @@ export default function App() {
       <MeditationSheet open={meditate} onClose={() => setMeditate(false)}
         onSaved={(t) => { setToast(t); window.setTimeout(() => setToast(null), 2500); }} />
       {toast && <div className="toast" role="status">{toast}</div>}
-      {splash && view.k !== "workout" && view.k !== "cardio" && <MorningSplash style={data.settings.quote_style} onDone={closeSplash} />}
+      {splash && quoteStyle && view.k !== "workout" && view.k !== "cardio" && <MorningSplash style={quoteStyle} onDone={closeSplash} />}
     </>
   );
 }

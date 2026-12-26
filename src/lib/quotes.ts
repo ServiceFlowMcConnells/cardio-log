@@ -138,6 +138,13 @@ export function splashDue(now = new Date()): boolean {
 export function splashSeen(): void { try { localStorage.setItem(KEY, todayYmd()); } catch { /* storage off: it just shows again */ } }
 
 const REPLAY = "rlntls:splash-replay";
+const STYLE_KEY = "rlntls:quote-style";
+/** The quote choice, remembered on this device so the morning screen opens with the right quote before
+ *  settings arrive from the server (no flash of the other list). Null on a device that hasn't loaded settings yet. */
+export function cachedQuoteStyle(): QuoteStyle | null {
+  try { const v = localStorage.getItem(STYLE_KEY); return v === "stoic" || v === "japanese" || v === "both" ? v : null; } catch { return null; }
+}
+export function rememberQuoteStyle(s: QuoteStyle): void { try { localStorage.setItem(STYLE_KEY, s); } catch { /* falls back to waiting for settings */ } }
 /** Show today's morning screen again. */
 export function replaySplash(): void { window.dispatchEvent(new Event(REPLAY)); }
 
