@@ -2679,3 +2679,5 @@ body.kb-open .live-bar:not(.desk) { display: none; }
 .app.desk ~ .qs, .desk-shell .qs { z-index: 300; }
 .desk-shell .qs-mid { justify-self: center; width: min(560px, 100%); }
 .desk-shell .qs-bot { justify-self: center; width: min(420px, 100%); }
+
+.tag-recipe { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 5px; margin-left: 4px; vertical-align: 2px; }

@@ -79,11 +79,17 @@ export default function FoodAdd({ nutri, day, time: time0, setNutri, onDone, onN
   const recipesById = useMemo(() => new Map(nutri.recipes.map((r) => [r.id, r])), [nutri.recipes]);
   const usage = useMemo(() => foodUsage(nutri.log), [nutri.log]);
   const recents = useMemo(() => recentItems(nutri.log, nutri.foods, nutri.recipes), [nutri]);
-  // My foods: everything you've saved, most recently used first (never-logged ones last, A to Z)
-  const myFoods = useMemo(() => nutri.foods.filter((f) => !f.archived).sort((a, b) => {
-    const la = usage.get(a.id)?.last ?? "", lb = usage.get(b.id)?.last ?? "";
-    return lb.localeCompare(la) || (usage.get(b.id)?.uses ?? 0) - (usage.get(a.id)?.uses ?? 0) || a.name.localeCompare(b.name);
-  }), [nutri.foods, usage]);
+  // My foods: only what you made yourself (foods from your own labels and your recipes), most recently used first;
+  // never-logged ones last, A to Z. Scanned and database foods stay in search and Recent.
+  const myFoods = useMemo(() => {
+    const recipeLast = new Map<string, string>();
+    for (const e of nutri.log) if (e.kind === "recipe" && e.recipe_id && e.eaten_on > (recipeLast.get(e.recipe_id) ?? "")) recipeLast.set(e.recipe_id, e.eaten_on);
+    const list: ({ kind: "food"; food: Food; last: string; name: string } | { kind: "recipe"; recipe: Recipe; last: string; name: string })[] = [
+      ...nutri.foods.filter((f) => !f.archived && f.source === "custom").map((f) => ({ kind: "food" as const, food: f, last: usage.get(f.id)?.last ?? "", name: f.name })),
+      ...nutri.recipes.map((r) => ({ kind: "recipe" as const, recipe: r, last: recipeLast.get(r.id) ?? "", name: r.name })),
+    ];
+    return list.sort((a, b) => b.last.localeCompare(a.last) || a.name.localeCompare(b.name));
+  }, [nutri.foods, nutri.recipes, nutri.log, usage]);
   const recipes = useMemo(() => [...nutri.recipes].sort((a, b) => Number(b.favorite) - Number(a.favorite) || a.name.localeCompare(b.name)), [nutri.recipes]);
 
   const macrosOfItem = (it: PlateItem): Macros | null => {
@@ -340,15 +346,25 @@ export default function FoodAdd({ nutri, day, time: time0, setNutri, onDone, onN
           ))}
           {tab === "saved" && (myFoods.length === 0 ? (
             <div className="empty" style={{ marginTop: 10 }}>
-              <p>Foods you've used or created live here.</p>
+              <p>Foods you make from a label and your recipes live here.</p>
               <button className="btn" onClick={() => onNewFood("")}>New food from a label</button>
             </div>
           ) : (
             <div className="panel list-panel" style={{ marginTop: 10 }}>
-              {myFoods.map((f) => (
-                <MyFoodRow key={f.id} food={f} nutri={nutri} usage={usage.get(f.id)} onOpen={() => setSel({ item: { type: "food", food: f, id: f.id } })} onAdd={() => pushFood(f)}
-                  onEdit={() => onEditFood(f)} onRemove={() => removeFood(f)}
-                  extra={<button className={`star-btn${f.favorite ? " on" : ""}`} aria-pressed={f.favorite} aria-label={f.favorite ? "Unstar" : "Star"} onClick={() => toggleFav(f.id, "food", !f.favorite)}><Star on={f.favorite} /></button>} />
+              {myFoods.map((x) => x.kind === "food" ? (
+                <MyFoodRow key={x.food.id} food={x.food} nutri={nutri} usage={usage.get(x.food.id)} onOpen={() => setSel({ item: { type: "food", food: x.food, id: x.food.id } })} onAdd={() => pushFood(x.food)}
+                  onEdit={() => onEditFood(x.food)} onRemove={() => removeFood(x.food)}
+                  extra={<button className={`star-btn${x.food.favorite ? " on" : ""}`} aria-pressed={x.food.favorite} aria-label={x.food.favorite ? "Unstar" : "Star"} onClick={() => toggleFav(x.food.id, "food", !x.food.favorite)}><Star on={x.food.favorite} /></button>} />
+              ) : (
+                <div key={x.recipe.id} className="list-row rec-row">
+                  <button className="rec-main" onClick={() => setSel({ item: { type: "recipe", recipe: x.recipe } })}>
+                    <strong>{x.recipe.name}</strong> <span className="tag-recipe">Recipe</span>
+                    <span className="small muted" style={{ display: "block" }}><MacroSub fire m={perServing(x.recipe, nutri.foods)} amount={`1 serving${x.recipe.servings !== 1 ? ` (makes ${fmtG(x.recipe.servings)})` : ""}`} /></span>
+                    <span className="small muted" style={{ display: "block" }}>{x.last ? `Last logged ${x.last === todayYmd() ? "today" : new Date(`${x.last}T12:00:00`).toLocaleDateString("en-IE", { day: "numeric", month: "short" })}` : "Not logged recently"}</span>
+                  </button>
+                  <button className={`star-btn${x.recipe.favorite ? " on" : ""}`} aria-pressed={x.recipe.favorite} aria-label={x.recipe.favorite ? "Unstar" : "Star"} onClick={() => toggleFav(x.recipe.id, "recipe", !x.recipe.favorite)}><Star on={x.recipe.favorite} /></button>
+                  <button className="add-btn" onClick={() => pushRecipe(x.recipe)} aria-label={`Add ${x.recipe.name} to the plate`}><PlusIcon /></button>
+                </div>
               ))}
             </div>
           ))}
