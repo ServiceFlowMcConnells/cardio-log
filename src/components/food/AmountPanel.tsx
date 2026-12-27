@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { Food, Macros, NutritionData, Recipe, Unit } from "../../lib/nutrition";
-import { UNIT_LABEL, VOLUME_UNITS, WEIGHT_UNITS, baseUnit, convertAmount, isVolume, macrosFor, perServing, scaleMacros } from "../../lib/nutrition";
+import { UNIT_LABEL, VOLUME_UNITS, WEIGHT_UNITS, baseUnit, convertAmount, getKcalFrom, isVolume, macrosFor, perServing, scaleMacros } from "../../lib/nutrition";
 import { MacroLine, fmtG } from "./bits";
 
 /** Something being logged: one of your foods (or a database food not saved yet), or a recipe. */
@@ -140,6 +140,9 @@ export default function AmountPanel({ item, nutri, actionLabel, busy, onAdd, onB
       )}
 
       <div className="amount-macros">{m ? <MacroLine m={m} big /> : <span className="muted small">Enter an amount</span>}</div>
+      {m && m.label != null && Math.round(m.label) !== Math.round(m.kcal) && getKcalFrom() === "macros" && (
+        <p className="muted small amount-label">Label: {Math.round(m.label)} kcal · counted from the macros</p>
+      )}
 
       <button className="btn primary block" disabled={!m || busy} onClick={() => m && onAdd(a, item.type === "recipe" ? "serving" : unit, m)}>{busy ? "Adding…" : actionLabel}</button>
       {onEdit && <button className="link small" style={{ marginTop: 12 }} onClick={onEdit}>Edit {item.type === "recipe" ? "recipe" : "food"}</button>}

@@ -1,12 +1,12 @@
 import { useState } from "react";
 import type { Food, NutritionData } from "../../lib/nutrition";
-import { saveFood, setFoodFlags } from "../../lib/nutrition";
+import { energyOf, getKcalFrom, saveFood, setFoodFlags } from "../../lib/nutrition";
 import { num } from "./bits";
 
 type Basis = "100g" | "serving";
-const KEYS = ["kcal", "protein", "carbs", "fat", "fibre"] as const;
+const KEYS = ["protein", "carbs", "fat", "fibre", "alcohol", "kcal"] as const;
 type Key = (typeof KEYS)[number];
-const LABEL: Record<Key, string> = { kcal: "Calories (kcal)", protein: "Protein (g)", carbs: "Carbohydrate (g)", fat: "Fat (g)", fibre: "Fibre (g, optional)" };
+const LABEL: Record<Key, string> = { kcal: "Calories (kcal)", protein: "Protein (g)", carbs: "Carbohydrate (g)", fat: "Fat (g)", fibre: "Fibre (g, optional)", alcohol: "Alcohol (g, optional)" };
 
 const show = (v: number | null | undefined) => (v == null ? "" : String(Math.round(v * 10) / 10));
 
@@ -25,7 +25,9 @@ export default function FoodEditor({ food, initialName, initialBarcode, setNutri
   const [servingLabel, setServingLabel] = useState(food?.serving_label ?? "");
   const [basis, setBasis] = useState<Basis>("100g");
   const [liquid, setLiquid] = useState(Boolean(food?.liquid));
-  const [vals, setVals] = useState<Record<Key, string>>(() => Object.fromEntries(KEYS.map((k) => [k, show(food ? food[k] : null)])) as Record<Key, string>);
+  // Calories start from the label figure that's saved (not the worked-out one shown elsewhere)
+  const [vals, setVals] = useState<Record<Key, string>>(() => Object.fromEntries(KEYS.map((k) => [k, show(!food ? null : k === "kcal" ? food.label ?? food.kcal : k === "alcohol" ? food.alcohol ?? null : food[k])])) as Record<Key, string>);
+  const fromMacrosMode = getKcalFrom() === "macros";
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -45,9 +47,12 @@ export default function FoodEditor({ food, initialName, initialBarcode, setNutri
     return basis === "serving" ? (servingOk ? (x * 100) / sg! : null) : x;
   };
   const kcal = per100("kcal");
-  const macroK = (per100("protein") ?? 0) * 4 + (per100("carbs") ?? 0) * 4 + (per100("fat") ?? 0) * 9;
+  const macroK = energyOf({ protein: per100("protein") ?? 0, carbs: per100("carbs") ?? 0, fat: per100("fat") ?? 0, alcohol: per100("alcohol") ?? 0 });
   const mismatch = kcal != null && kcal > 20 && macroK > 0 && Math.abs(macroK - kcal) / kcal > 0.2;
-  const valid = name.trim().length > 0 && kcal != null && kcal >= 0 && (basis === "100g" || servingOk);
+  // With calories from macros, the label's calories are optional (left blank, the macros fill them in)
+  const labelK = kcal ?? (macroK > 0 ? macroK : null);
+  const valid = name.trim().length > 0 && labelK != null && labelK >= 0 && (basis === "100g" || servingOk);
+  const shownPer = basis === "serving" && servingOk ? sg! / 100 : 1;
 
   async function save() {
     if (!valid) return;
@@ -56,7 +61,7 @@ export default function FoodEditor({ food, initialName, initialBarcode, setNutri
     try {
       const f = await saveFood({
         name, brand: brand || null, source: food?.source ?? "custom", source_ref: food?.source_ref ?? null, barcode: food?.barcode ?? initialBarcode ?? null,
-        kcal: kcal!, protein: per100("protein") ?? 0, carbs: per100("carbs") ?? 0, fat: per100("fat") ?? 0, fibre: per100("fibre"),
+        kcal: labelK!, protein: per100("protein") ?? 0, carbs: per100("carbs") ?? 0, fat: per100("fat") ?? 0, fibre: per100("fibre"), alcohol: per100("alcohol") ?? undefined,
         serving_g: servingOk ? sg : null, serving_label: servingOk ? servingLabel || null : null, liquid,
       }, food?.id);
       setNutri((n) => ({ ...n, foods: n.foods.some((x) => x.id === f.id) ? n.foods.map((x) => (x.id === f.id ? f : x)) : [...n.foods, f] }));
@@ -111,13 +116,22 @@ export default function FoodEditor({ food, initialName, initialBarcode, setNutri
         <div className="grid c2">
           {KEYS.map((k) => (
             <label className="field" key={k} style={k === "kcal" ? { gridColumn: "1 / -1" } : undefined}>
-              <span>{LABEL[k]}</span>
-              <input className="input" inputMode="decimal" value={vals[k]} onChange={(e) => setVals({ ...vals, [k]: e.target.value })} />
+              <span>{k === "kcal" && fromMacrosMode ? "Calories on the label (kcal, optional)" : LABEL[k]}</span>
+              <input className="input" inputMode="decimal" value={vals[k]} onChange={(e) => setVals({ ...vals, [k]: e.target.value })}
+                placeholder={k === "kcal" && macroK > 0 ? String(Math.round(macroK * shownPer)) : undefined} />
             </label>
           ))}
         </div>
         {basis === "serving" && kcal != null && <p className="muted small" style={{ marginTop: 8 }}>Saved as {Math.round(kcal)} kcal per 100 {liquid ? "ml" : "g"}.</p>}
-        {mismatch && <p className="small" style={{ marginTop: 8 }}>Protein, carbs and fat add up to about {Math.round(macroK)} kcal per 100 g, not {Math.round(kcal!)}. Worth checking the label (fibre and alcohol can explain a small gap).</p>}
+        {fromMacrosMode && macroK > 0 && (
+          <div className="kcal-auto" style={{ marginTop: 10 }}>
+            <span className="muted small">Counted as</span>
+            <span><strong className="num">{Math.round(macroK * shownPer)}</strong> <span className="muted">kcal / {basis === "serving" && servingOk ? "serving" : `100 ${liquid ? "ml" : "g"}`}</span></span>
+          </div>
+        )}
+        {mismatch && (fromMacrosMode
+          ? <p className="small" style={{ marginTop: 8 }}>The label says {Math.round(kcal! * shownPer)} kcal, the macros give {Math.round(macroK * shownPer)}. The app counts the macros figure. Worth checking the numbers if the gap looks big (fibre explains a small one).</p>
+          : <p className="small" style={{ marginTop: 8 }}>Protein, carbs and fat add up to about {Math.round(macroK)} kcal per 100 g, not {Math.round(kcal!)}. Worth checking the label (fibre and alcohol can explain a small gap).</p>)}
       </section>
 
       {error && <p className="error" style={{ marginTop: 10 }}>{error}</p>}

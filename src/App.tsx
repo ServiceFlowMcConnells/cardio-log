@@ -60,7 +60,7 @@ import TemplateEditor from "./components/TemplateEditor";
 import ExerciseLibrary from "./components/ExerciseLibrary";
 import ExerciseDetail from "./components/ExerciseDetail";
 import type { Food, NutritionData, Recipe } from "./lib/nutrition";
-import { EMPTY_NUTRITION, loadNutrition, targetFor, todayYmd, ymd } from "./lib/nutrition";
+import { EMPTY_NUTRITION, getKcalFrom, loadNutrition, rederiveNutrition, setKcalFrom, targetFor, todayYmd, ymd } from "./lib/nutrition";
 import FoodDay from "./components/food/FoodDay";
 import FoodAdd from "./components/food/FoodAdd";
 import FoodEditor from "./components/food/FoodEditor";
@@ -293,6 +293,12 @@ export default function App() {
   }, [userId, loaded]);
   useEffect(() => { if (loaded) widgetSettingsChanged(data.settings); }, [loaded, data.settings]);
   useEffect(() => { if (loaded) rememberQuoteStyle(data.settings.quote_style); }, [loaded, data.settings.quote_style]);
+  // Calories from macros or labels: when the saved setting differs from what this device assumed, re-work everything loaded
+  useEffect(() => {
+    if (!loaded || data.settings.kcal_from === getKcalFrom()) return;
+    setKcalFrom(data.settings.kcal_from);
+    setData((d) => ({ ...d, nutrition: rederiveNutrition(d.nutrition) }));
+  }, [loaded, data.settings.kcal_from]);
 
   // Desktop website: each main screen has its own address (back/forward, bookmarks, refresh)
   const routeReady = useRef(false);

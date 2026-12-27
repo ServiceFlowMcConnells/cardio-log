@@ -1,4 +1,6 @@
+import { useState } from "react";
 import type { Macros } from "../../lib/nutrition";
+import { energyOf } from "../../lib/nutrition";
 
 export const fmtG = (g: number) => (g >= 100 ? String(Math.round(g)) : String(Math.round(g * 10) / 10));
 export const fmtKcal = (k: number) => Math.round(k).toLocaleString("en-IE");
@@ -91,26 +93,38 @@ export const num = (s: string): number | null => {
 };
 
 // ---------- macros-first entry ----------
-export type MacroForm = { protein: string; carbs: string; fat: string; kcal: string; manual: boolean };
+// Calories fill in as protein, carbs, fat (and alcohol) are typed: 4, 4, 9 and 7 kcal a gram. Typing in the
+// Calories box sets them by hand (a meal out with a known total); that figure is then kept as entered.
+export type MacroForm = { protein: string; carbs: string; fat: string; alcohol: string; kcal: string; manual: boolean };
 
-export const macroForm = (m?: { protein: number | null; carbs: number | null; fat: number | null; kcal: number | null } | null): MacroForm => {
+export const macroForm = (m?: { protein: number | null; carbs: number | null; fat: number | null; kcal: number | null; alcohol?: number | null; label?: number | null; manual?: boolean } | null): MacroForm => {
   const s = (v: number | null | undefined) => (v == null ? "" : String(Math.round(v * 10) / 10));
-  const fromMacros = m && m.protein != null && m.carbs != null && m.fat != null ? m.protein * 4 + m.carbs * 4 + m.fat * 9 : null;
-  // Calories typed in by hand if they don't match the macros (e.g. alcohol, or a calories-only entry)
-  const manual = m?.kcal != null && (fromMacros == null || (fromMacros === 0 && m.kcal > 0) || Math.abs(fromMacros - m.kcal) > Math.max(5, m.kcal * 0.02));
-  return { protein: s(m?.protein), carbs: s(m?.carbs), fat: s(m?.fat), kcal: manual ? s(m?.kcal) : "", manual };
+  const stored = m?.label ?? m?.kcal ?? null;
+  const fromMacros = m && m.protein != null && m.carbs != null && m.fat != null ? energyOf({ protein: m.protein, carbs: m.carbs, fat: m.fat, alcohol: m.alcohol ?? 0 }) : null;
+  // Calories set by hand: flagged so, or a figure that doesn't match the macros (a calories-only entry, an older typed total)
+  const manual = Boolean(m?.manual) || (stored != null && (fromMacros == null || (fromMacros === 0 && stored > 0) || Math.abs(fromMacros - stored) > Math.max(5, stored * 0.02)));
+  return { protein: s(m?.protein), carbs: s(m?.carbs), fat: s(m?.fat), alcohol: m?.alcohol ? s(m.alcohol) : "", kcal: manual ? s(stored) : "", manual };
 };
 
-/** Calories: 4 per gram of protein and carbs, 9 per gram of fat, unless typed in by hand. */
+/** Calories from the macros (and alcohol), unless typed in by hand. */
 export function formKcal(v: MacroForm): number | null {
   if (v.manual) return num(v.kcal);
-  const p = num(v.protein), c = num(v.carbs), f = num(v.fat);
-  if (p == null && c == null && f == null) return null;
-  return (p ?? 0) * 4 + (c ?? 0) * 4 + (f ?? 0) * 9;
+  const p = num(v.protein), c = num(v.carbs), f = num(v.fat), a = num(v.alcohol);
+  if (p == null && c == null && f == null && a == null) return null;
+  return energyOf({ protein: p ?? 0, carbs: c ?? 0, fat: f ?? 0, alcohol: a ?? 0 });
 }
 
-export function MacroInputs({ v, set, autoFocus, kcalLabel = "Calories" }: { v: MacroForm; set: (v: MacroForm) => void; autoFocus?: boolean; kcalLabel?: string }) {
+/** The form as macros to log: calories typed by hand are marked so the app never recalculates them. */
+export function formMacros(v: MacroForm): Macros | null {
   const k = formKcal(v);
+  if (k == null || k <= 0) return null;
+  const a = num(v.alcohol);
+  return { kcal: k, protein: num(v.protein) ?? 0, carbs: num(v.carbs) ?? 0, fat: num(v.fat) ?? 0, label: k, ...(a ? { alcohol: a } : {}), ...(v.manual ? { manual: true } : {}) };
+}
+
+export function MacroInputs({ v, set, autoFocus, kcalLabel = "Calories", alcohol = false }: { v: MacroForm; set: (v: MacroForm) => void; autoFocus?: boolean; kcalLabel?: string; alcohol?: boolean }) {
+  const fromMacros = formKcal({ ...v, manual: false });
+  const [showAlc, setShowAlc] = useState(() => Boolean(v.alcohol));
   return (
     <div className="macro-inputs">
       <div className="grid c3">
@@ -121,20 +135,25 @@ export function MacroInputs({ v, set, autoFocus, kcalLabel = "Calories" }: { v: 
           </label>
         ))}
       </div>
-      {v.manual ? (
+      {alcohol && (showAlc ? (
         <label className="field" style={{ marginTop: 10 }}>
-          <span>{kcalLabel} (kcal)</span>
-          <input className="input" inputMode="decimal" value={v.kcal} onChange={(e) => set({ ...v, kcal: e.target.value })} />
+          <span>Alcohol (g) <span className="muted">· 7 kcal a gram</span></span>
+          <input className="input" inputMode="decimal" value={v.alcohol} onChange={(e) => set({ ...v, alcohol: e.target.value })} placeholder="e.g. 16 for a pint of 4% beer" />
         </label>
       ) : (
-        <div className="kcal-auto">
-          <span className="muted small">{kcalLabel}</span>
-          <span><strong className="num">{k != null ? fmtKcal(k) : "–"}</strong> <span className="muted">kcal</span></span>
-        </div>
+        <button type="button" className="link small" style={{ marginTop: 8 }} onClick={() => setShowAlc(true)}>+ Alcohol</button>
+      ))}
+      <label className="field kcal-field" style={{ marginTop: 10 }}>
+        <span>{kcalLabel} (kcal){!v.manual && <span className="muted"> · from the macros</span>}</span>
+        <input className={`input num${v.manual ? "" : " auto"}`} inputMode="decimal" placeholder="–"
+          value={v.manual ? v.kcal : fromMacros != null ? String(Math.round(fromMacros)) : ""}
+          onChange={(e) => set({ ...v, manual: true, kcal: e.target.value })} />
+      </label>
+      {v.manual && (
+        <button type="button" className="link small" style={{ marginTop: 6 }} onClick={() => set({ ...v, manual: false, kcal: "" })}>
+          {fromMacros != null && fromMacros > 0 ? `Use the macros instead (${Math.round(fromMacros)} kcal)` : "Work calories out from the macros"}
+        </button>
       )}
-      <button type="button" className="link small" style={{ marginTop: 6 }} onClick={() => set({ ...v, manual: !v.manual, kcal: v.manual ? "" : k != null ? String(Math.round(k)) : "" })}>
-        {v.manual ? "Work calories out from the macros" : "Enter calories yourself"}
-      </button>
     </div>
   );
 }

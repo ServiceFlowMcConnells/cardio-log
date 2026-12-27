@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type PointerEvent as RPointerEvent, type ReactNode } from "react";
-import type { Food, LogEntry, NewEntry, NutritionData } from "../../lib/nutrition";
+import type { Food, LogEntry, Macros, NewEntry, NutritionData } from "../../lib/nutrition";
 import { UNIT_LABEL, addDays, addEntries, convertAmount, copyOf, deleteEntries, deleteEntry, fromYmd, hourOf, hourTime, ingredientsFrom, isTime, macrosFor, moveEntries, nowHour, perServing, scaleMacros, sumMacros, targetFor, todayYmd, updateEntry } from "../../lib/nutrition";
-import { HourPicker, MacroInputs, MacroLine, MacroSub, fmtG, fmtKcal, formKcal, macroForm, num, type MacroForm } from "./bits";
+import { HourPicker, MacroInputs, MacroLine, MacroSub, fmtG, fmtKcal, formMacros, macroForm, num, type MacroForm } from "./bits";
 import { DayCalendar, DaySummary } from "./DayHeader";
 import { DateField } from "./Pickers";
 import { UnitPicker, amountLabel } from "./AmountPanel";
@@ -527,11 +527,10 @@ function EntryEditor({ entry: e, nutri, setNutri, onClose }: { entry: LogEntry; 
   const [error, setError] = useState<string | null>(null);
   const a = num(amount);
 
-  let macros = null as null | { kcal: number; protein: number; carbs: number; fat: number };
+  let macros = null as null | Macros;
   const macroOnly = e.kind === "quick" || e.kind === "import";
   if (macroOnly) {
-    const k = formKcal(q);
-    const one = k != null && k > 0 ? { kcal: k, protein: num(q.protein) ?? 0, carbs: num(q.carbs) ?? 0, fat: num(q.fat) ?? 0 } : null;
+    const one = formMacros(q);
     macros = one && isQuick ? (a != null && a > 0 ? scaleMacros(one, a) : null) : one;
   } else if (a != null && a > 0) {
     if (food) macros = macrosFor(food, a, unit);
@@ -579,7 +578,7 @@ function EntryEditor({ entry: e, nutri, setNutri, onClose }: { entry: LogEntry; 
               <p className="small muted" style={{ margin: "10px 0 4px" }}>Macros for 1 portion</p>
             </>
           )}
-          <MacroInputs v={q} set={setQ} />
+          <MacroInputs v={q} set={setQ} alcohol={isQuick} />
         </>
       ) : (
         <div className="amount-row">

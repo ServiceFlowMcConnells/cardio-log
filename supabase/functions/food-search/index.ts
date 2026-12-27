@@ -62,6 +62,8 @@ function toFood(p: P) {
     ref: String(p.code), name, brand, barcode: String(p.code), liquid,
     kcal: Math.round(kcal), protein: r1(num(nu.proteins_100g) ?? 0), carbs: r1(num(nu.carbohydrates_100g) ?? 0), fat: r1(num(nu.fat_100g) ?? 0),
     fibre: num(nu.fiber_100g) == null ? null : r1(num(nu.fiber_100g)!),
+    // Alcohol: Open Food Facts gives % by volume; ethanol weighs 0.789 g/ml, so grams per 100 ml = ABV × 0.789
+    ...((num(nu.alcohol_100g) ?? 0) > 0.5 ? { alcohol: r1(num(nu.alcohol_100g)! * 0.789) } : {}),
     serving_g: sq && sq > 0 && (unit === "g" || unit === "ml") ? sq : null,
     serving_label: sq && sq > 0 && (unit === "g" || unit === "ml") ? label : null,
   };

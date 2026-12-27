@@ -3,6 +3,7 @@ import RestAlertSettings from "./RestAlertSettings";
 import HealthConnectSettings from "./HealthConnectSettings";
 import HydrationSettings from "./HydrationSettings";
 import QuoteSettings from "./QuoteSettings";
+import CalorieSettings from "./CalorieSettings";
 import type { DayActivity } from "../lib/health";
 import { useState } from "react";
 import type { Session, Settings } from "../lib/types";
@@ -172,6 +173,8 @@ export default function SettingsView({ settings, sessions, workouts, exercises, 
 
       <div className="set-side">
       <HydrationSettings settings={settings} onSaved={onSaved} />
+
+      <CalorieSettings settings={settings} onSaved={onSaved} />
 
       <QuoteSettings settings={settings} onSaved={onSaved} />
 

@@ -3,7 +3,34 @@
 // deleting a food later never rewrites what you've already logged.
 import { supabase } from "./supabase";
 
-export interface Macros { kcal: number; protein: number; carbs: number; fat: number }
+/** Calories and macros. `kcal` is what the app shows and adds up; with "calories from macros" on (the default) it is
+ *  4 × protein + 4 × carbs + 9 × fat + 7 × alcohol. `label` keeps the label's (or typed) figure, which is what's stored,
+ *  so switching to "calories from labels" brings it back exactly. `manual` marks calories typed in by hand (a quick
+ *  add with a known total): those are never recalculated. */
+export interface Macros { kcal: number; protein: number; carbs: number; fat: number; alcohol?: number; label?: number; manual?: boolean }
+
+// ---------- calories: from macros or from labels ----------
+export type KcalFrom = "macros" | "labels";
+const KCAL_KEY = "rlntls:kcal-from";
+let kcalFrom: KcalFrom = (() => { try { return localStorage.getItem(KCAL_KEY) === "labels" ? "labels" : "macros"; } catch { return "macros"; } })();
+export const getKcalFrom = () => kcalFrom;
+/** Atwater energy: protein and carbs 4 kcal/g, fat 9, alcohol 7. */
+export const energyOf = (m: { protein: number; carbs: number; fat: number; alcohol?: number | null }) => m.protein * 4 + m.carbs * 4 + m.fat * 9 + (m.alcohol ?? 0) * 7;
+/** Shown calories for a food, entry or day under the current setting (keeps the stored figure in `label`). */
+export function deriveKcal<T extends Macros>(m: T): T {
+  const label = m.label ?? m.kcal;
+  const hasMacros = m.protein + m.carbs + m.fat + (m.alcohol ?? 0) > 0;
+  const kcal = kcalFrom === "macros" && !m.manual && hasMacros ? energyOf(m) : label;
+  return { ...m, label, kcal };
+}
+/** Switch the setting (remembered on this device so the next start reads correctly before settings arrive). */
+export function setKcalFrom(v: KcalFrom) {
+  kcalFrom = v;
+  try { localStorage.setItem(KCAL_KEY, v); } catch { /* next start uses the default */ }
+  if (dbCache) dbCache = dbCache.map(deriveKcal);
+}
+/** Re-work every loaded food, entry and day after the setting changes. */
+export const rederiveNutrition = (n: NutritionData): NutritionData => ({ ...n, foods: n.foods.map(deriveKcal), log: n.log.map(deriveKcal), daily: n.daily.map(deriveKcal) });
 
 export interface Food extends Macros {
   id: string;
@@ -81,10 +108,20 @@ export const isTime = (t: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
 // ---------- maths ----------
 const r1 = (n: number) => Math.round(n * 10) / 10;
 export const ZERO: Macros = { kcal: 0, protein: 0, carbs: 0, fat: 0 };
-export const addMacros = (a: Macros, b: Macros): Macros => ({ kcal: a.kcal + b.kcal, protein: a.protein + b.protein, carbs: a.carbs + b.carbs, fat: a.fat + b.fat });
-export const scaleMacros = (m: Macros, f: number): Macros => ({ kcal: m.kcal * f, protein: m.protein * f, carbs: m.carbs * f, fat: m.fat * f });
+export const addMacros = (a: Macros, b: Macros): Macros => ({
+  kcal: a.kcal + b.kcal, protein: a.protein + b.protein, carbs: a.carbs + b.carbs, fat: a.fat + b.fat,
+  ...(a.alcohol || b.alcohol ? { alcohol: (a.alcohol ?? 0) + (b.alcohol ?? 0) } : {}),
+  label: (a.label ?? a.kcal) + (b.label ?? b.kcal),
+});
+export const scaleMacros = (m: Macros, f: number): Macros => ({
+  kcal: m.kcal * f, protein: m.protein * f, carbs: m.carbs * f, fat: m.fat * f,
+  ...(m.alcohol ? { alcohol: m.alcohol * f } : {}), label: (m.label ?? m.kcal) * f, ...(m.manual ? { manual: true } : {}),
+});
 export const sumMacros = (xs: Macros[]) => xs.reduce(addMacros, ZERO);
-export const roundMacros = (m: Macros): Macros => ({ kcal: Math.round(m.kcal), protein: r1(m.protein), carbs: r1(m.carbs), fat: r1(m.fat) });
+export const roundMacros = (m: Macros): Macros => ({
+  kcal: Math.round(m.kcal), protein: r1(m.protein), carbs: r1(m.carbs), fat: r1(m.fat),
+  ...(m.alcohol ? { alcohol: r1(m.alcohol) } : {}), ...(m.label != null ? { label: Math.round(m.label) } : {}), ...(m.manual ? { manual: true } : {}),
+});
 
 // ---------- units ----------
 // Weights convert exactly; volumes assume 1 ml weighs 1 g (food values are per 100 g, or per 100 ml for liquids).
@@ -264,16 +301,18 @@ type Row = Record<string, unknown>;
 const n = (v: unknown) => (v == null ? 0 : Number(v));
 const nn = (v: unknown) => (v == null ? null : Number(v));
 
-const FOOD_COLS = "id, name, brand, source, source_ref, barcode, kcal, protein, carbs, fat, fibre, serving_g, serving_label, liquid, favorite, archived";
-const toFood = (r: Row): Food => ({
+const FOOD_COLS = "id, name, brand, source, source_ref, barcode, kcal, protein, carbs, fat, fibre, alcohol, serving_g, serving_label, liquid, favorite, archived";
+const toFood = (r: Row): Food => deriveKcal({
   id: r.id as string, name: r.name as string, brand: (r.brand as string) ?? null, source: r.source as Food["source"], source_ref: (r.source_ref as string) ?? null,
   barcode: (r.barcode as string) ?? null, kcal: n(r.kcal), protein: n(r.protein), carbs: n(r.carbs), fat: n(r.fat), fibre: nn(r.fibre),
   serving_g: nn(r.serving_g), serving_label: (r.serving_label as string) ?? null, liquid: Boolean(r.liquid), favorite: Boolean(r.favorite), archived: Boolean(r.archived),
+  ...(nn(r.alcohol) ? { alcohol: n(r.alcohol) } : {}),
 });
-const toEntry = (r: Row): LogEntry => ({
+const toEntry = (r: Row): LogEntry => deriveKcal({
   id: r.id as string, eaten_on: r.eaten_on as string, eaten_time: String(r.eaten_time ?? "12:00").slice(0, 5), meal: n(r.meal) as MealIndex, kind: r.kind as LogEntry["kind"], food_id: (r.food_id as string) ?? null,
   recipe_id: (r.recipe_id as string) ?? null, name: r.name as string, amount: n(r.amount), unit: r.unit as LogEntry["unit"],
   kcal: n(r.kcal), protein: n(r.protein), carbs: n(r.carbs), fat: n(r.fat), created_at: r.created_at as string,
+  ...(nn(r.alcohol) ? { alcohol: n(r.alcohol) } : {}), ...(r.kcal_manual ? { manual: true } : {}),
 });
 
 /** Every row of a query, 1,000 at a time (the API's page limit). */
@@ -303,7 +342,7 @@ export async function loadNutrition(days = 120): Promise<NutritionData> {
   const l = { data: logRows };
   return {
     logSince: since,
-    daily: dailyRows.map((x) => ({ day: x.eaten_on as string, entries: n(x.entries), kcal: n(x.kcal), protein: n(x.protein), carbs: n(x.carbs), fat: n(x.fat) })),
+    daily: dailyRows.map((x) => deriveKcal({ day: x.eaten_on as string, entries: n(x.entries), kcal: n(x.kcal), protein: n(x.protein), carbs: n(x.carbs), fat: n(x.fat) })),
     foods: (f.data ?? []).map(toFood),
     recipes: (r.data ?? []).map((x: Row) => ({
       id: x.id as string, name: x.name as string, servings: n(x.servings) || 1, notes: (x.notes as string) ?? null, favorite: Boolean(x.favorite),
@@ -322,9 +361,11 @@ export async function loadNutrition(days = 120): Promise<NutritionData> {
 }
 
 export type NewEntry = Omit<LogEntry, "id" | "created_at" | "meal">;
+// Stored calories are the label's (or typed) figure; the app works out what to show from the setting when it reads
 const entryRow = (e: NewEntry) => {
   const m = roundMacros(e);
-  return { eaten_on: e.eaten_on, eaten_time: e.eaten_time, meal: mealForTime(e.eaten_time), kind: e.kind, food_id: e.food_id, recipe_id: e.recipe_id, name: e.name.trim() || "Quick add", amount: e.amount, unit: e.unit, ...m };
+  return { eaten_on: e.eaten_on, eaten_time: e.eaten_time, meal: mealForTime(e.eaten_time), kind: e.kind, food_id: e.food_id, recipe_id: e.recipe_id, name: e.name.trim() || "Quick add", amount: e.amount, unit: e.unit,
+    kcal: m.label ?? m.kcal, protein: m.protein, carbs: m.carbs, fat: m.fat, alcohol: m.alcohol ?? null, kcal_manual: Boolean(m.manual) };
 };
 
 export async function addEntries(es: NewEntry[]): Promise<LogEntry[]> {
@@ -349,7 +390,8 @@ export async function deleteEntries(ids: string[]): Promise<void> {
   if (error) throw error;
 }
 /** Copies of entries at another day and hour. */
-export const copyOf = (e: LogEntry, day: string, time: string): NewEntry => ({ eaten_on: day, eaten_time: time, kind: e.kind, food_id: e.food_id, recipe_id: e.recipe_id, name: e.name, amount: e.amount, unit: e.unit, kcal: e.kcal, protein: e.protein, carbs: e.carbs, fat: e.fat });
+export const copyOf = (e: LogEntry, day: string, time: string): NewEntry => ({ eaten_on: day, eaten_time: time, kind: e.kind, food_id: e.food_id, recipe_id: e.recipe_id, name: e.name, amount: e.amount, unit: e.unit,
+  kcal: e.kcal, protein: e.protein, carbs: e.carbs, fat: e.fat, label: e.label ?? e.kcal, ...(e.alcohol ? { alcohol: e.alcohol } : {}), ...(e.manual ? { manual: true } : {}) });
 
 /** Logged foods (and recipes, broken into their ingredients) as recipe ingredients in grams. Quick adds can't be. */
 export function ingredientsFrom(entries: LogEntry[], foods: Food[], recipes: Recipe[]): { items: { food_id: string; grams: number }[]; skipped: number } {
@@ -377,7 +419,7 @@ export async function deleteEntry(id: string): Promise<void> {
 
 export type FoodInput = Omit<Food, "id" | "favorite" | "archived"> & { favorite?: boolean };
 export async function saveFood(f: FoodInput, id?: string): Promise<Food> {
-  const row = { name: f.name.trim(), brand: f.brand?.trim() || null, source: f.source, source_ref: f.source_ref, barcode: f.barcode, kcal: f.kcal, protein: f.protein, carbs: f.carbs, fat: f.fat, fibre: f.fibre, serving_g: f.serving_g, serving_label: f.serving_label?.trim() || null, liquid: Boolean(f.liquid), updated_at: new Date().toISOString(), ...(f.favorite != null ? { favorite: f.favorite } : {}) };
+  const row = { name: f.name.trim(), brand: f.brand?.trim() || null, source: f.source, source_ref: f.source_ref, barcode: f.barcode, kcal: f.label ?? f.kcal, protein: f.protein, carbs: f.carbs, fat: f.fat, fibre: f.fibre, alcohol: f.alcohol ?? null, serving_g: f.serving_g, serving_label: f.serving_label?.trim() || null, liquid: Boolean(f.liquid), updated_at: new Date().toISOString(), ...(f.favorite != null ? { favorite: f.favorite } : {}) };
   const q = id ? supabase.from("foods").update(row).eq("id", id) : supabase.from("foods").insert(row);
   const { data, error } = await q.select(FOOD_COLS).single();
   if (error) throw error;
@@ -397,7 +439,7 @@ export async function adoptFood(d: DbFood, mine: Food[]): Promise<Food> {
     if (d.liquid && !had.liquid) { await supabase.from("foods").update({ liquid: true }).eq("id", had.id); }
     return { ...had, archived: false, liquid: had.liquid || Boolean(d.liquid) };
   }
-  return saveFood({ name: d.name, brand: d.brand, source: d.source, source_ref: d.ref, barcode: d.barcode, kcal: d.kcal, protein: d.protein, carbs: d.carbs, fat: d.fat, fibre: d.fibre, serving_g: d.serving_g, serving_label: d.serving_label, liquid: Boolean(d.liquid) });
+  return saveFood({ name: d.name, brand: d.brand, source: d.source, source_ref: d.ref, barcode: d.barcode, kcal: d.kcal, label: d.label, alcohol: d.alcohol, protein: d.protein, carbs: d.carbs, fat: d.fat, fibre: d.fibre, serving_g: d.serving_g, serving_label: d.serving_label, liquid: Boolean(d.liquid) });
 }
 
 export async function saveRecipe(r: { id?: string; name: string; servings: number; notes: string | null; items: RecipeItem[] }): Promise<string> {
@@ -493,7 +535,7 @@ export function loadFoodDb(): Promise<DbFood[]> {
     for (let from = 0; ; from += 1000) {
       const { data, error } = await supabase.from("food_db").select("id, name, kcal, protein, carbs, fat, fibre, liquid").order("id").range(from, from + 999);
       if (error) throw error;
-      for (const r of data ?? []) all.push({ ref: r.id as string, source: "cofid", name: r.name as string, brand: null, kcal: n(r.kcal), protein: n(r.protein), carbs: n(r.carbs), fat: n(r.fat), fibre: nn(r.fibre), serving_g: null, serving_label: null, barcode: null, liquid: Boolean(r.liquid) });
+      for (const r of data ?? []) all.push(deriveKcal({ ref: r.id as string, source: "cofid", name: r.name as string, brand: null, kcal: n(r.kcal), protein: n(r.protein), carbs: n(r.carbs), fat: n(r.fat), fibre: nn(r.fibre), serving_g: null, serving_label: null, barcode: null, liquid: Boolean(r.liquid) }));
       if ((data ?? []).length < 1000) break;
     }
     dbCache = all;
@@ -507,7 +549,7 @@ export function loadFoodDb(): Promise<DbFood[]> {
 export async function searchBranded(q: string, deep = false): Promise<DbFood[]> {
   const { data, error } = await supabase.functions.invoke("food-search", { body: deep ? { q, deep: true } : { q } });
   if (error) throw new Error("Couldn't reach Open Food Facts. Try again in a moment.");
-  return ((data as { results?: DbFood[] })?.results ?? []).map((x) => ({ ...x, source: "off" as const }));
+  return ((data as { results?: DbFood[] })?.results ?? []).map((x) => deriveKcal({ ...x, source: "off" as const }));
 }
 
 /** One product by barcode from Open Food Facts, or null if it isn't there. */
@@ -515,7 +557,7 @@ export async function lookupBarcode(code: string): Promise<DbFood | null> {
   const { data, error } = await supabase.functions.invoke("food-search", { body: { code } });
   if (error) throw new Error("Couldn't reach Open Food Facts. Try again in a moment.");
   const r = (data as { results?: DbFood[] })?.results?.[0];
-  return r ? { ...r, source: "off" } : null;
+  return r ? deriveKcal({ ...r, source: "off" as const }) : null;
 }
 
 /** Your food with this barcode, if you've saved one. */

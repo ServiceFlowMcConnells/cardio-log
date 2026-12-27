@@ -40,6 +40,7 @@ export interface Settings {
   water_target_ml: number; // daily hydration target
   water_increment_ml: number; // the + button on the card and the widget
   quote_style: QuoteStyle; // the daily quote: Stoic, Japanese, or a mix of both
+  kcal_from: "macros" | "labels"; // calories worked out from protein, carbs, fat (and alcohol), or taken from labels
 }
 
 export type QuoteStyle = "stoic" | "japanese" | "both";
@@ -58,6 +59,7 @@ export const DEFAULT_SETTINGS: Settings = {
   water_target_ml: 3000,
   water_increment_ml: 250,
   quote_style: "stoic",
+  kcal_from: "macros",
 };
 
 export const MACHINE_LABEL: Record<Machine, string> = {

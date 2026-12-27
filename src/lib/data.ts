@@ -57,6 +57,7 @@ export async function loadSettings(): Promise<Settings> {
     water_target_ml: data.water_target_ml ?? DEFAULT_SETTINGS.water_target_ml,
     water_increment_ml: data.water_increment_ml ?? DEFAULT_SETTINGS.water_increment_ml,
     quote_style: data.quote_style ?? DEFAULT_SETTINGS.quote_style,
+    kcal_from: data.kcal_from === "labels" ? "labels" : "macros",
   };
 }
 

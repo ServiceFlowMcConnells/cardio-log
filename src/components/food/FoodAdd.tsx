@@ -5,7 +5,7 @@ import { useDesktop } from "../../lib/desktop";
 import FoodSearch, { MyFoodRow, type Picked } from "./FoodSearch";
 import { TimeSheet } from "./Pickers";
 import AmountPanel, { amountLabel, defaultAmount, defaultLine, type Loggable } from "./AmountPanel";
-import { HourPicker, MacroInputs, MacroLine, MacroSub, PlusIcon, Star, fmtG, fmtKcal, formKcal, macroForm, num, type MacroForm } from "./bits";
+import { HourPicker, MacroInputs, MacroLine, MacroSub, PlusIcon, Star, fmtG, fmtKcal, formMacros, macroForm, num, type MacroForm } from "./bits";
 
 type Tab = "recent" | "saved" | "recipes";
 
@@ -172,7 +172,7 @@ export default function FoodAdd({ nutri, day, time: time0, setNutri, onDone, onN
     let saved: Food;
     if (sel.item.id) {
       const f = foodsById.get(sel.item.id)!;
-      saved = await saveFood({ name: f.name, brand: f.brand, source: f.source, source_ref: f.source_ref, barcode: f.barcode, kcal: f.kcal, protein: f.protein, carbs: f.carbs, fat: f.fat, fibre: f.fibre, serving_g: grams, serving_label: label, liquid: f.liquid }, f.id);
+      saved = await saveFood({ name: f.name, brand: f.brand, source: f.source, source_ref: f.source_ref, barcode: f.barcode, kcal: f.kcal, label: f.label, alcohol: f.alcohol, protein: f.protein, carbs: f.carbs, fat: f.fat, fibre: f.fibre, serving_g: grams, serving_label: label, liquid: f.liquid }, f.id);
     } else if (sel.db) {
       saved = await adoptFood({ ...sel.db, serving_g: grams, serving_label: label }, nutri.foods);
     } else return;
@@ -532,8 +532,8 @@ function MiniBar({ label, v, t, cls }: { label: string; v: number; t: number | n
 function QuickAdd({ onAdd, onCancel }: { onAdd: (name: string, m: Macros) => void; onCancel: () => void }) {
   const [name, setName] = useState("");
   const [v, setV] = useState<MacroForm>(() => macroForm(null));
-  const k = formKcal(v);
-  const p = num(v.protein) ?? 0, c = num(v.carbs) ?? 0, f = num(v.fat) ?? 0;
+  const m = formMacros(v);
+  const k = m?.kcal ?? null;
   return (
     <section className="panel amount-panel">
       <button className="link small" onClick={onCancel}>‹ Back</button>
@@ -543,8 +543,8 @@ function QuickAdd({ onAdd, onCancel }: { onAdd: (name: string, m: Macros) => voi
         <span>Name (optional)</span>
         <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Chicken wrap from the canteen" />
       </label>
-      <div style={{ marginTop: 10 }}><MacroInputs v={v} set={setV} /></div>
-      <button className="btn primary block" style={{ marginTop: 12 }} disabled={k == null || k <= 0} onClick={() => k != null && onAdd(name.trim() || "Quick add", { kcal: k, protein: p, carbs: c, fat: f })}>
+      <div style={{ marginTop: 10 }}><MacroInputs v={v} set={setV} alcohol /></div>
+      <button className="btn primary block" style={{ marginTop: 12 }} disabled={!m} onClick={() => m && onAdd(name.trim() || "Quick add", m)}>
         {k != null && k > 0 ? `Add ${fmtKcal(k)} kcal to plate` : "Add to plate"}
       </button>
     </section>
