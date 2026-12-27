@@ -94,6 +94,17 @@ export const JAPANESE: Quote[] = [
   JP("七転八起", "Shichiten hakki", "fall seven times, rise eight", "A missed day is only a fall. Rise again.", "Japanese proverb", ""),
   JP("辛抱", "Shinbō", "patient endurance", "Even a cold stone warms if you sit on it long enough. Patience pays.", "Japanese word", ""),
   JP("積小為大", "Sekishō idai", "small things make big things", "Small sessions, stacked up, become something big.", "Ninomiya Sontoku", ""),
+  JP("順応", "Junnō", "adapting", "Do not set yourself against the way of the world.", "Miyamoto Musashi", "after the Dokkōdō"),
+  JP("節制", "Sessei", "moderation", "Do not plan your days around pleasure.", "Miyamoto Musashi", "after the Dokkōdō"),
+  JP("公平", "Kōhei", "impartiality", "In all things, show no favouritism.", "Miyamoto Musashi", "after the Dokkōdō"),
+  JP("無欲", "Muyoku", "free of greed", "Be free of greed all your life.", "Miyamoto Musashi", "after the Dokkōdō"),
+  JP("妬まず", "Netamazu", "without envy", "Never envy another, in good times or bad.", "Miyamoto Musashi", "after the Dokkōdō"),
+  JP("不平なし", "Fuhei nashi", "no complaint", "Hold no resentment or complaint, toward yourself or others.", "Miyamoto Musashi", "after the Dokkōdō"),
+  JP("偏らず", "Katayorazu", "without leaning", "Hold no fixed likes; take each thing as it comes.", "Miyamoto Musashi", "after the Dokkōdō"),
+  JP("無執", "Mushū", "without clinging", "Want nothing more from where you live.", "Miyamoto Musashi", "after the Dokkōdō"),
+  JP("迷わず", "Mayowazu", "without superstition", "Do not bind yourself with superstition.", "Miyamoto Musashi", "after the Dokkōdō"),
+  JP("清貧", "Seihin", "honest simplicity", "Do not cling to wealth or land for your later years.", "Miyamoto Musashi", "after the Dokkōdō"),
+  JP("道", "Michi", "the Way", "Never stray from the Way.", "Miyamoto Musashi", "after the Dokkōdō"),
 ];
 
 // A fixed shuffle so authors are mixed, then one a day in that order: no repeats until the list goes round
