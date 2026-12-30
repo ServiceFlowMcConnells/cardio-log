@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { goalsYear } from "../lib/goals";
 import { PhotosCard } from "./photos/ProgressPhotos";
 import type { AppData } from "../App";
 import type { Block, Machine, Session, Settings } from "../lib/types";
@@ -232,7 +233,7 @@ export const PROGRESS_MODES: { id: Mode; label: string }[] = [
   { id: "strength", label: "Strength" }, { id: "cardio", label: "Cardio" }, { id: "nutrition", label: "Nutrition" }, { id: "weight", label: "Weight" }, { id: "body", label: "Recovery" },
 ];
 
-export default function Progress({ data, onLog, onOpenExercise, onOpenCheckin, onOpenFoodDay, setNutri, onPhotos, mode: modeProp, onChanged, onOpenWorkout }: { data: AppData; onLog: () => void; onOpenExercise: (id: string) => void; onOpenCheckin: (c: Checkin | null) => void; onOpenFoodDay: (day: string) => void; setNutri: (f: (n: NutritionData) => NutritionData) => void; onPhotos: (add?: boolean) => void; mode?: Mode; onChanged?: () => void; onOpenWorkout?: (w: Workout) => void }) {
+export default function Progress({ data, onGoals, onLog, onOpenExercise, onOpenCheckin, onOpenFoodDay, setNutri, onPhotos, mode: modeProp, onChanged, onOpenWorkout }: { data: AppData; onGoals?: () => void; onLog: () => void; onOpenExercise: (id: string) => void; onOpenCheckin: (c: Checkin | null) => void; onOpenFoodDay: (day: string) => void; setNutri: (f: (n: NutritionData) => NutritionData) => void; onPhotos: (add?: boolean) => void; mode?: Mode; onChanged?: () => void; onOpenWorkout?: (w: Workout) => void }) {
   const desktop = useDesktop();
   const [ownMode, setMode] = useState<Mode>(() => {
     try { return (localStorage.getItem(MODE_KEY) as Mode) || "strength"; } catch { return "strength"; }
@@ -257,7 +258,7 @@ export default function Progress({ data, onLog, onOpenExercise, onOpenCheckin, o
   );
   return (
     <div className="prog">
-      <div className="page-head"><h1>Progress</h1></div>
+      <div className="page-head"><h1>Progress</h1>{onGoals && !modeProp && <button className="btn ghost gl-entry" onClick={onGoals}>🎯 {goalsYear()} goals</button>}</div>
       {!modeProp && <div className="seg progress-seg" role="group" aria-label="Progress type" >
         <button className={mode === "strength" ? "on" : ""} aria-pressed={mode === "strength"} onClick={() => pick("strength")}>Strength</button>
         <button className={mode === "cardio" ? "on" : ""} aria-pressed={mode === "cardio"} onClick={() => pick("cardio")}>Cardio</button>

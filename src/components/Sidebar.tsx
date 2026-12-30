@@ -1,9 +1,10 @@
 import type { Tab } from "./TabBar";
 import type { Theme } from "../lib/theme";
 
-export type DeskNav = Tab | "plan" | "settings" | "block" | "phase" | "macro" | "weight";
+export type DeskNav = Tab | "plan" | "settings" | "block" | "phase" | "macro" | "weight" | "goals";
 
 const ICON: Record<DeskNav, JSX.Element> = {
+  goals: <><path d="M5 21V4" /><path d="M5 4h11l-2 4 2 4H5" /></>,
   week: <path d="M4 4h7v9H4zM13 4h7v5h-7zM13 11h7v9h-7zM4 15h7v5H4z" />,
   food: <><path d="M7 3v8M4.5 3v5a2.5 2.5 0 0 0 5 0V3M7 11v10" /><path d="M17 21V3c-2.2 1.2-3.5 3.7-3.5 7v3H17" /></>,
   plan: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /></>,
@@ -20,14 +21,14 @@ const ICON: Record<DeskNav, JSX.Element> = {
 
 export const NAV_LABEL: Record<DeskNav, string> = {
   week: "Dashboard", food: "Food", plan: "Plan my week", train: "Programs & templates", exercises: "Exercises", history: "History", progress: "Progress", settings: "Settings",
-  block: "Training block", phase: "Phase & goal", macro: "Macro calculator", weight: "Weight",
+  block: "Training block", phase: "Phase & goal", macro: "Macro calculator", weight: "Weight", goals: "Goals",
 };
 
 const GROUPS: { title: string | null; items: DeskNav[] }[] = [
   { title: null, items: ["week"] },
   { title: "Training", items: ["train", "block", "plan", "exercises"] },
   { title: "Nutrition", items: ["food", "phase", "macro"] },
-  { title: "Body & progress", items: ["progress", "weight", "history"] },
+  { title: "Body & progress", items: ["progress", "goals", "weight", "history"] },
 ];
 
 export default function Sidebar({ active, onNav, email, collapsed, onToggle, hidePlan = false, theme }: { active: DeskNav; onNav: (n: DeskNav) => void; email: string; collapsed: boolean; onToggle: () => void; hidePlan?: boolean; theme: { theme: Theme; overridden: boolean; set: (t: Theme | null) => void } }) {

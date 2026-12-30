@@ -2,7 +2,7 @@
    buttons, bookmarks and refresh all work. The phone app keeps its screens in state only. */
 
 export type RouteTab = "week" | "history" | "train" | "food" | "exercises" | "progress";
-export type RouteView = "tabs" | "plan" | "settings" | "block" | "phase" | "macro-calc" | "weight" | "nutrition" | "photos" | "summary" | "exercise";
+export type RouteView = "tabs" | "plan" | "settings" | "block" | "phase" | "macro-calc" | "weight" | "nutrition" | "photos" | "summary" | "exercise" | "goals";
 export type ProgMode = "strength" | "cardio" | "nutrition" | "weight" | "body";
 
 export interface RouteState {
@@ -16,7 +16,7 @@ export interface RouteState {
 
 const VIEW_PATH: Partial<Record<RouteView, string>> = {
   plan: "/plan", settings: "/settings", block: "/block", phase: "/phase", "macro-calc": "/macro",
-  weight: "/weight", nutrition: "/nutrition", photos: "/photos",
+  weight: "/weight", nutrition: "/nutrition", photos: "/photos", goals: "/goals",
 };
 const PROG: ProgMode[] = ["strength", "cardio", "nutrition", "weight", "body"];
 const PROG_SLUG: Record<ProgMode, string> = { strength: "strength", cardio: "cardio", nutrition: "nutrition", weight: "weight", body: "recovery" };
@@ -52,7 +52,7 @@ export function parsePath(path: string): RouteState {
     case "workouts": return b ? { view: "summary", tab: "history", workoutId: b } : { view: "tabs", tab: "history" };
   }
   const v = (Object.keys(VIEW_PATH) as RouteView[]).find((k) => VIEW_PATH[k] === `/${a}`);
-  if (v) return { view: v, tab: v === "block" ? "train" : v === "phase" || v === "macro-calc" || v === "nutrition" ? "food" : v === "weight" || v === "photos" ? "progress" : "week" };
+  if (v) return { view: v, tab: v === "block" ? "train" : v === "phase" || v === "macro-calc" || v === "nutrition" ? "food" : v === "weight" || v === "photos" || v === "goals" ? "progress" : "week" };
   return { view: "tabs", tab: "week" };
 }
 
@@ -62,7 +62,7 @@ export function titleFor(path: string): string {
   const name: Record<string, string> = {
     "": "Dashboard", food: "Food", progress: "Progress", history: "History", programs: "Programs & templates",
     exercises: "Exercises", workouts: "Workout", plan: "Plan my week", settings: "Settings", block: "Training block",
-    phase: "Phase & goal", macro: "Macro calculator", weight: "Weight", nutrition: "Nutrition trends", photos: "Progress photos",
+    phase: "Phase & goal", macro: "Macro calculator", weight: "Weight", nutrition: "Nutrition trends", photos: "Progress photos", goals: "Goals",
   };
   const sub = a === "progress" && b ? ` · ${b[0].toUpperCase()}${b.slice(1)}` : "";
   return `${name[a] ?? "Dashboard"}${sub} · RLNTLS`;

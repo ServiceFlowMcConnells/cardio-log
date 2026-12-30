@@ -27,6 +27,7 @@ import type { QuoteStyle } from "../../lib/types";
 import { currentBlockWeek } from "../../lib/blocks";
 import { FoodToday, RecentActivity, SessionTable, Trends } from "./DeskDash";
 import { DeskHead, DeskKpis, WeekStrip } from "./DeskOverview";
+import GoalsCard from "../goals/GoalsCard";
 import type { Session } from "../../lib/types";
 import { MODE_TEXT, isSickDay, sickRestDay, todayMode } from "../../lib/illness";
 
@@ -36,6 +37,7 @@ interface Props {
   data: AppData;
   onPreview: (s: HeroSession) => void;
   onPlan: () => void;
+  onGoals?: () => void;
   goSettings: () => void;
   onScan: (c: Checkin | null) => void;
   onSteps: () => void;
@@ -105,7 +107,7 @@ function FitName({ text, className = "hero-name" }: { text: string; className?: 
   return <span ref={ref} className={className}>{text}</span>;
 }
 
-export default function Home({ data, onPreview, onPlan, goSettings, onScan, onSteps, onWeight, onCardio, onEvening, onOpenWorkout, side, onFood, onProgress, onOpenSession, planner = false }: Props) {
+export default function Home({ data, onPreview, onPlan, onGoals, goSettings, onScan, onSteps, onWeight, onCardio, onEvening, onOpenWorkout, side, onFood, onProgress, onOpenSession, planner = false }: Props) {
   const [adjust, setAdjust] = useState(false);
   const desktop = useDesktop();
   const today = ymd(new Date());
@@ -186,6 +188,7 @@ export default function Home({ data, onPreview, onPlan, goSettings, onScan, onSt
           </div>
           <div className="dh-side">
             <LowReadiness checkins={data.checkins} />
+            {onGoals && <GoalsCard data={data} onOpen={onGoals} />}
             <FoodToday data={data} onOpen={() => onFood?.()} />
             <RecentActivity data={data} onWorkout={onOpenWorkout} onSession={(x) => onOpenSession?.(x)} />
           </div>
@@ -269,6 +272,7 @@ export default function Home({ data, onPreview, onPlan, goSettings, onScan, onSt
               <CardioTile data={data} onOpen={onCardio} />
             </div>
             <LowReadiness checkins={data.checkins} />
+            {onGoals && <GoalsCard data={data} onOpen={onGoals} />}
             <DayQuote style={data.settings.quote_style} />
           </div>
         </div>

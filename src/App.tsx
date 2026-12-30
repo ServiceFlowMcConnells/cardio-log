@@ -13,6 +13,7 @@ import Sidebar, { NAV_LABEL, type DeskNav } from "./components/Sidebar";
 import { useTheme } from "./lib/theme";
 import TopBar, { type Crumb, type NewGroup } from "./components/desk/TopBar";
 import CommandPalette, { type CmdItem } from "./components/desk/CommandPalette";
+import GoalsScreen from "./components/goals/GoalsScreen";
 import { DeskRangeContext, inRange, loadDeskRange, saveDeskRange, type DeskRange } from "./lib/deskRange";
 import type { Session as AuthSession } from "@supabase/supabase-js";
 import { supabase } from "./lib/supabase";
@@ -104,6 +105,7 @@ export type View =
   | { k: "block-edit"; b: string | null }
   | { k: "nutrition" }
   | { k: "weight" }
+  | { k: "goals" }
   | { k: "photos"; add?: boolean };
 
 function initialView(): View {
@@ -323,7 +325,7 @@ export default function App() {
   useEffect(() => {
     if (!desktop) return;
     if (!routeReady.current) { routeReady.current = true; return; } // the first render is the address being read
-    const rv = (["tabs", "plan", "settings", "block", "phase", "macro-calc", "weight", "nutrition", "photos", "summary", "exercise"] as const).find((k) => k === view.k);
+    const rv = (["tabs", "plan", "settings", "block", "phase", "macro-calc", "weight", "nutrition", "photos", "summary", "exercise", "goals"] as const).find((k) => k === view.k);
     const path = rv ? pathFor({
       view: rv, tab, progMode,
       foodDay: foodDay !== todayYmd() ? foodDay : undefined,
@@ -521,6 +523,8 @@ export default function App() {
     body = <TargetsEditor nutri={data.nutrition} setNutri={setNutri} onClose={() => back()} />;
   } else if (view.k === "photos") {
     body = <ProgressPhotos key={view.add ? "add" : "list"} weights={data.nutrition.weights} startAdd={view.add} onBack={() => back()} onToast={(t) => { setToast(t); window.setTimeout(() => setToast(null), 2500); }} />;
+  } else if (view.k === "goals") {
+    body = <GoalsScreen data={data} desktop={desktop} />;
   } else if (view.k === "weight") {
     body = <WeightView nutri={data.nutrition} checkins={checkins} setNutri={setNutri} onClose={() => back()} onPhase={() => go({ k: "phase" })} onBurn={() => { go({ k: "nutrition" }); window.setTimeout(() => document.getElementById("energy")?.scrollIntoView({ behavior: "smooth", block: "start" }), 200); }} />;
   } else if (view.k === "settings") {
@@ -541,7 +545,7 @@ export default function App() {
     );
   } else if (tab === "week") {
     body = (
-      <Home
+      <Home onGoals={() => go({ k: "goals" })}
         data={data}
         planner={plannerOn}
         onPreview={(h) => (desktop ? setDeskPreview((cur) => (cur && cur.template.id === h.template.id && cur.date === h.date ? null : h)) : go({ k: "preview", hero: h }))}
@@ -643,7 +647,7 @@ export default function App() {
   } else if (tab === "exercises") {
     body = <ExerciseLibrary data={data} onOpen={(id) => go({ k: "exercise", id })} onChanged={refresh} />;
   } else {
-    body = <Progress data={data} mode={desktop ? progMode : undefined} onChanged={refresh} onOpenWorkout={(w) => go({ k: "summary", workoutId: w.id })} onLog={() => home("train")} onOpenExercise={(id) => go({ k: "exercise", id })} onOpenCheckin={(c) => go({ k: "readiness", checkin: c, next: "home" })} onOpenFoodDay={(d) => { setFoodDay(d); home("food"); }} setNutri={setNutri} onPhotos={(add) => go({ k: "photos", add })} />;
+    body = <Progress data={data} onGoals={() => go({ k: "goals" })} mode={desktop ? progMode : undefined} onChanged={refresh} onOpenWorkout={(w) => go({ k: "summary", workoutId: w.id })} onLog={() => home("train")} onOpenExercise={(id) => go({ k: "exercise", id })} onOpenCheckin={(c) => go({ k: "readiness", checkin: c, next: "home" })} onOpenFoodDay={(d) => { setFoodDay(d); home("food"); }} setNutri={setNutri} onPhotos={(add) => go({ k: "photos", add })} />;
   }
 
   const FOOD_VIEWS = new Set<View["k"]>(["food-add", "food-edit", "recipe", "targets", "phase", "macro-calc", "weight", "nutrition"]);
@@ -663,7 +667,7 @@ export default function App() {
   if (desktop) {
     const deskActive: DeskNav = view.k === "plan" ? "plan" : view.k === "settings" ? "settings"
       : view.k === "block" || view.k === "block-lift" || view.k === "block-analysis" || view.k === "block-edit" ? "block"
-        : view.k === "phase" ? "phase" : view.k === "macro-calc" ? "macro" : view.k === "weight" ? "weight" : activeTab;
+        : view.k === "phase" ? "phase" : view.k === "macro-calc" ? "macro" : view.k === "weight" ? "weight" : view.k === "goals" ? "goals" : activeTab;
     const onNav = (n: DeskNav) => {
       const top = (v: View) => { stack.current = []; setView(v); };
       if (n === "plan") top({ k: "plan" });
@@ -672,6 +676,7 @@ export default function App() {
       else if (n === "phase") { setTab("food"); top({ k: "phase" }); }
       else if (n === "macro") { setTab("food"); top({ k: "macro-calc" }); }
       else if (n === "weight") { setTab("progress"); top({ k: "weight" }); }
+      else if (n === "goals") { setTab("progress"); top({ k: "goals" }); }
       else home(n);
     };
     const logFoodDesk = () => { setFoodDay(todayYmd()); stack.current = []; setView({ k: "food-add" }); };
@@ -697,7 +702,7 @@ export default function App() {
     deskKeys.current = { f: logFoodDesk, c: () => go({ k: "cardio", session: null }), w: () => setWeighIn(true), "/": () => { const el = document.querySelector<HTMLInputElement>(".food-dock-add input[type=search]"); if (el) el.focus(); else logFoodDesk(); } };
     // Ctrl+K: every page, the quick actions, exercises, templates and workouts
     const cmdItems: CmdItem[] = [
-      ...(["week", "food", "progress", "history", "train", "exercises", "block", "phase", "macro", "weight", "settings", ...(plannerOn ? ["plan"] : [])] as DeskNav[])
+      ...(["week", "food", "progress", "goals", "history", "train", "exercises", "block", "phase", "macro", "weight", "settings", ...(plannerOn ? ["plan"] : [])] as DeskNav[])
         .map((n) => ({ id: `nav-${n}`, group: "Pages", label: NAV_LABEL[n], run: () => onNav(n) })),
       ...PROGRESS_MODES.map((m) => ({ id: `prog-${m.id}`, group: "Pages", label: `Progress · ${m.label}`, keywords: "charts", run: () => { setProgMode(m.id); home("progress"); } })),
       { id: "nav-nutrition", group: "Pages", label: "Nutrition trends", keywords: "food averages", run: () => { setTab("food"); stack.current = []; setView({ k: "nutrition" }); } },
@@ -738,7 +743,7 @@ export default function App() {
         default: return null;
       }
     })();
-    const sectionTop = (deskActive === "phase" && view.k === "phase") || (deskActive === "macro" && view.k === "macro-calc") || (deskActive === "weight" && view.k === "weight") || (deskActive === "block" && view.k === "block");
+    const sectionTop = (deskActive === "phase" && view.k === "phase") || (deskActive === "macro" && view.k === "macro-calc") || (deskActive === "weight" && view.k === "weight") || (deskActive === "goals" && view.k === "goals") || (deskActive === "block" && view.k === "block");
     const crumbs: Crumb[] = [{ label: SECTION[deskActive], onClick: () => onNav(deskActive) }, ...(sub && !sectionTop ? [{ label: sub }] : [])];
     // Screens whose charts and lists follow the top bar's date range
     const onProgress = view.k === "tabs" && tab === "progress";
