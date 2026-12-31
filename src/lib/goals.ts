@@ -221,9 +221,10 @@ export function buildView(list: Goal[], inp: Inputs, year: number): GoalsView {
   const c = context(inp);
   const exName = (id: string) => inp.data.exercises.find((e) => e.id === id)?.name ?? "Lift";
   const mine = list.filter((g) => g.year === year);
-  const milestones = mine.filter((g) => !g.headline).map((g) => evaluate(g, c, exName)).sort((a, b) => a.due.localeCompare(b.due));
-  // The big one: the headline body-fat goal (or the lowest body-fat target)
-  const hg = mine.find((g) => g.headline) ?? mine.filter((g) => g.kind === "bodyfat").sort((a, b) => (a.target ?? 99) - (b.target ?? 99))[0];
+  // The big one: your nearest body-fat goal still to reach (or the last one, once they're all past)
+  const fats = mine.filter((g) => g.kind === "bodyfat").sort((a, b) => a.due.localeCompare(b.due));
+  const hg = fats.find((g) => g.due >= c.today && evaluate(g, c, () => "").status !== "done") ?? fats[fats.length - 1];
+  const milestones = mine.filter((g) => g.id !== hg?.id).map((g) => evaluate(g, c, exName)).sort((a, b) => a.due.localeCompare(b.due));
   const last = c.scans[c.scans.length - 1], first = c.scans[0];
   const lean = last && c.trend(last.day) ? c.trend(last.day)! * (1 - last.pct / 100) : null;
   const dates = draftDates(inp.phase, inp.drafts);
@@ -320,4 +321,18 @@ export function starterGoals(inp: Inputs, year: number): GoalInput[] {
     out.push(g({ kind: "lift", title: `${bench.name} e1RM ${build} kg`, exercise_id: bench.id, mode: "build", target: build, start_on: `${year}-10-01`, due: `${year}-12-15` }));
   }
   return out;
+}
+
+/** What the add/edit form needs: your lifts (most-trained first, with today's e1RM), trend weight, last scan, lean mass. */
+export function sheetContext(inp: Inputs) {
+  const c = context(inp);
+  const counts = new Map<string, number>();
+  for (const w of inp.data.workouts) for (const st of w.sets) if (st.set_type !== "warmup") counts.set(st.exercise_id, (counts.get(st.exercise_id) ?? 0) + 1);
+  const lifts = inp.data.exercises.filter((e) => counts.has(e.id))
+    .map((e) => ({ id: e.id, name: e.name, now: c.liftNow(e.id), n: counts.get(e.id) ?? 0 }))
+    .sort((a, b) => b.n - a.n)
+    .map(({ id, name, now }) => ({ id, name, now }));
+  const last = c.scans[c.scans.length - 1] ?? null;
+  const lean = last && c.trend(last.day) ? c.trend(last.day)! * (1 - last.pct / 100) : null;
+  return { lifts, trend: c.trendNow, lastScan: last ? { pct: last.pct, day: last.day } : null, leanKg: lean, today: c.today };
 }

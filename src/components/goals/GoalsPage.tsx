@@ -26,7 +26,7 @@ function Status({ s }: { s: GoalStatus }) {
   return <span className={`gl-st ${s}`}>{s === "done" && "✓ "}{STATUS[s]}</span>;
 }
 
-export default function GoalsPage({ v, desktop, onEdit, onTick }: { v: GoalsView; desktop?: boolean; onEdit?: () => void; onTick?: (id: string, done: boolean) => void }) {
+export default function GoalsPage({ v, desktop, onEdit, onTick, onAdd, onOpen }: { v: GoalsView; desktop?: boolean; onEdit?: () => void; onTick?: (id: string, done: boolean) => void; onAdd?: () => void; onOpen?: (id: string) => void }) {
   const next = v.milestones.filter((m) => m.status !== "done" && m.due >= v.today).sort((a, b) => a.due.localeCompare(b.due))[0];
   const quarters = [1, 2, 3, 4].map((q) => ({ q, items: v.milestones.filter((m) => Math.floor(d(m.due).getMonth() / 3) + 1 === q) }));
   const done = v.milestones.filter((m) => m.status === "done").length;
@@ -37,7 +37,7 @@ export default function GoalsPage({ v, desktop, onEdit, onTick }: { v: GoalsView
           <h1>{v.year} goals</h1>
           <p className="muted small">{done} of {v.milestones.length} milestones done{next ? ` · next: ${next.title}, ${short(next.due)}` : ""}</p>
         </div>
-        <button className="btn ghost gl-edit" onClick={onEdit}>Edit</button>
+        {onAdd ? <button className="btn primary gl-edit" onClick={onAdd}>+ Add goal</button> : <button className="btn ghost gl-edit" onClick={onEdit}>Edit</button>}
       </div>
       {v.headline && <Headline v={v} />}
       <Timeline v={v} />
@@ -50,7 +50,7 @@ export default function GoalsPage({ v, desktop, onEdit, onTick }: { v: GoalsView
         <div key={q} className="gl-q">
           <div className="gl-qh">Q{q} <span className="muted">· {["Jan–Mar", "Apr–Jun", "Jul–Sep", "Oct–Dec"][q - 1]}</span></div>
           {items.map((m) => (
-            <div key={m.id} className={`gl-m ${m.status}`}>
+            <div key={m.id} className={`gl-m ${m.status}${onOpen ? " tap" : ""}`} onClick={onOpen ? () => onOpen(m.id) : undefined} role={onOpen ? "button" : undefined} tabIndex={onOpen ? 0 : undefined}>
               <div className="gl-m-main">
                 <strong>{m.title}</strong>
                 <span className="small muted">{m.how} · by {short(m.due)}</span>
@@ -64,6 +64,7 @@ export default function GoalsPage({ v, desktop, onEdit, onTick }: { v: GoalsView
                 {m.now && <span className="num gl-m-now">{m.now}</span>}
                 {m.how !== "Tick-box" && <span className="small muted">target {m.target}</span>}
               </div>
+              {onOpen && <span className="gl-chev" aria-hidden="true">›</span>}
             </div>
           ))}
         </div>
