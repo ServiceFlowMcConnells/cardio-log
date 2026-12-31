@@ -14,13 +14,13 @@ export default function GoalsCard({ data, onOpen }: { data: AppData; onOpen: () 
   const drafts = useDrafts();
   const phase = currentPhase();
   const year = goalsYear();
-  const v = useMemo(() => (goals?.some((g) => g.year === year) ? buildView(goals, { data, water, drafts, phase }, year) : null), [goals, water, drafts, phase, data, year]);
+  const v = useMemo(() => (goals?.length ? buildView(goals, { data, water, drafts, phase }, year) : null), [goals, water, drafts, phase, data, year]);
   if (!v) return null;
   const { next, behind } = dashboardGoals(v);
   if (!next && !behind.length) return null;
   return (
     <button className="panel gd-card" onClick={onOpen}>
-      <span className="kicker">{year} goals</span>
+      <span className="kicker">Goals and milestones</span>
       {next && (
         <span className="gd-row">
           <span><strong>{next.title}</strong> <span className="small muted">by {short(next.due)}</span></span>

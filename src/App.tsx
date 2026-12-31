@@ -647,7 +647,7 @@ export default function App() {
   } else if (tab === "exercises") {
     body = <ExerciseLibrary data={data} onOpen={(id) => go({ k: "exercise", id })} onChanged={refresh} />;
   } else {
-    body = <Progress data={data} onGoals={() => go({ k: "goals" })} mode={desktop ? progMode : undefined} onChanged={refresh} onOpenWorkout={(w) => go({ k: "summary", workoutId: w.id })} onLog={() => home("train")} onOpenExercise={(id) => go({ k: "exercise", id })} onOpenCheckin={(c) => go({ k: "readiness", checkin: c, next: "home" })} onOpenFoodDay={(d) => { setFoodDay(d); home("food"); }} setNutri={setNutri} onPhotos={(add) => go({ k: "photos", add })} />;
+    body = <Progress data={data} mode={desktop ? progMode : undefined} onChanged={refresh} onOpenWorkout={(w) => go({ k: "summary", workoutId: w.id })} onLog={() => home("train")} onOpenExercise={(id) => go({ k: "exercise", id })} onOpenCheckin={(c) => go({ k: "readiness", checkin: c, next: "home" })} onOpenFoodDay={(d) => { setFoodDay(d); home("food"); }} setNutri={setNutri} onPhotos={(add) => go({ k: "photos", add })} />;
   }
 
   const FOOD_VIEWS = new Set<View["k"]>(["food-add", "food-edit", "recipe", "targets", "phase", "macro-calc", "weight", "nutrition"]);
@@ -692,6 +692,7 @@ export default function App() {
       ] },
       { title: "Plan and adjust", items: [
         { label: "Adjust training", onClick: () => setAdjustOpen(true) },
+        { label: "Goals and milestones", onClick: () => onNav("goals") },
         { label: "Phase & goal", onClick: () => onNav("phase") },
         { label: "Macro calculator", onClick: () => onNav("macro") },
         { label: "Training block", onClick: () => onNav("block") },
@@ -810,6 +811,7 @@ export default function App() {
     },
   ];
   const links = [
+    { key: "goals", label: "Goals and milestones", icon: ShortcutIcons.goals, onClick: () => { setTab("progress"); go({ k: "goals" }); } },
     { key: "adjust", label: "Adjust training", icon: ShortcutIcons.adjust, onClick: () => setAdjustOpen(true) },
     { key: "block", label: "Training block", icon: ShortcutIcons.block, onClick: () => { setTab("train"); go({ k: "block" }); } },
     { key: "phase", label: "Phase and goal", icon: ShortcutIcons.phase, onClick: () => { setTab("food"); go({ k: "phase" }); } },

@@ -26,7 +26,7 @@ export default function GoalsScreen({ data, desktop }: { data: AppData; desktop?
   const run = async (f: () => Promise<void>) => { setError(null); try { await f(); setSheet(null); } catch (e) { setError(e instanceof Error ? e.message : "Couldn't save."); } };
 
   if (goals == null) return <p className="muted" style={{ padding: 16 }}>Loading goals…</p>;
-  const mine = goals.filter((g) => g.year === year);
+  const mine = goals;
 
   const save = (v: SheetValues, title: string, old?: Goal) => run(async () => {
     const target = Number(v.target);
@@ -48,7 +48,7 @@ export default function GoalsScreen({ data, desktop }: { data: AppData; desktop?
       {mine.length === 0 ? (
         <div className="goals">
           <div className="gl-top">
-            <div><h1>{year} goals</h1><p className="muted small">Strength, bodyweight and body fat, tracked from what you log.</p></div>
+            <div><h1>Goals and milestones</h1><p className="muted small">Strength, bodyweight and body fat, tracked from what you log.</p></div>
             <button className="btn primary gl-edit" onClick={() => setSheet({})}>+ Add goal</button>
           </div>
           <section className="panel"><p className="muted" style={{ margin: 0 }}>No goals yet. Add one to start tracking.</p></section>

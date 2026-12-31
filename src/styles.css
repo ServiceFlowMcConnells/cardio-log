@@ -2690,7 +2690,7 @@ body.kb-open .live-bar:not(.desk) { display: none; }
 /* ===== Goals ===== */
 .goals { display: grid; gap: 14px; }
 .gl-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; }
-.gl-top h1 { margin: 0; font-family: var(--display); font-size: 2rem; line-height: 1; }
+.gl-top h1 { margin: 0; font-family: var(--display); font-size: 1.7rem; line-height: 1.05; }
 .gl-top p { margin: 4px 0 0; }
 .gl-st { display: inline-flex; align-items: center; font: 700 0.7rem var(--body); letter-spacing: 0.05em; text-transform: uppercase; border-radius: 999px; padding: 3px 9px; white-space: nowrap; }
 .gl-st.on { background: color-mix(in srgb, var(--in) 15%, transparent); color: var(--in); }
@@ -2791,3 +2791,4 @@ body.kb-open .live-bar:not(.desk) { display: none; }
 .gl-m.tap { cursor: pointer; }
 .gl-m.tap:hover { background: color-mix(in srgb, var(--ground) 50%, transparent); }
 .gl-chev { color: var(--muted); align-self: center; }
+.gl-yr { font-style: normal; margin-left: 2px; opacity: 0.7; }

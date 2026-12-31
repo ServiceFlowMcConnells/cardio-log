@@ -220,7 +220,7 @@ export function evaluate(g: Goal, c: Ctx, exName: (id: string) => string): Goals
 export function buildView(list: Goal[], inp: Inputs, year: number): GoalsView {
   const c = context(inp);
   const exName = (id: string) => inp.data.exercises.find((e) => e.id === id)?.name ?? "Lift";
-  const mine = list.filter((g) => g.year === year);
+  const mine = list; // every goal, whatever year it's due
   // The big one: your nearest body-fat goal still to reach (or the last one, once they're all past)
   const fats = mine.filter((g) => g.kind === "bodyfat").sort((a, b) => a.due.localeCompare(b.due));
   const hg = fats.find((g) => g.due >= c.today && evaluate(g, c, () => "").status !== "done") ?? fats[fats.length - 1];
@@ -239,7 +239,11 @@ export function buildView(list: Goal[], inp: Inputs, year: number): GoalsView {
   } : null;
   // Phases across the year: past and current from the phase log, then the roadmap's planned ones
   const phases: GoalsView["phases"] = [];
-  const ys = `${year}-01-01`, ye = `${year}-12-31`;
+  // The timeline: from the start of this month for a year, or further if a goal is due later
+  const ys = `${c.today.slice(0, 7)}-01`;
+  const yearOn = addDays(`${String(Number(ys.slice(0, 4)) + 1)}${ys.slice(4)}`, -1);
+  const lastDue = mine.reduce((m, g) => (g.due > m ? g.due : m), yearOn);
+  const ye = (() => { const [yy, mm] = lastDue.split("-").map(Number); const d = new Date(yy, mm, 0); return `${yy}-${String(mm).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })();
   const clip = (kind: PhaseKind, s: string, e: string) => { const a = s < ys ? ys : s, b = e > ye ? ye : e; if (a <= b) phases.push({ kind, start: a, end: b, label: "" }); };
   if (inp.phase) clip(inp.phase.kind as PhaseKind, inp.phase.started_on, inp.phase.ended_on ?? inp.phase.planned_end ?? c.today);
   for (const d of dates) clip(d.draft.kind as PhaseKind, d.start, d.end);
@@ -261,7 +265,7 @@ export function buildView(list: Goal[], inp: Inputs, year: number): GoalsView {
     const g = mine.find((x) => x.kind === "habit" && x.habit === h);
     return { name: HABIT_NAME[h], target: c.habitTarget(h, g?.target), weeks: weeks.map((w) => c.habitWeek(h, w, g?.target)), tone: HABIT_TONE[h] };
   });
-  return { year, today: c.today, headline, phases, milestones, lifts, habits };
+  return { year, today: c.today, rangeStart: ys, rangeEnd: ye, headline, phases, milestones, lifts, habits };
 }
 
 /** Where the planned roadmap takes your trend weight (each phase at the middle of its rate), against the goal weight. */

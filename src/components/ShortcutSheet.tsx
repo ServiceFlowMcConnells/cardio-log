@@ -13,6 +13,7 @@ const sv = (d: JSX.Element) => (
   <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>
 );
 export const ShortcutIcons = {
+  goals: sv(<><path d="M5 21V4" /><path d="M5 4h11l-2 4 2 4H5" /></>),
   workout: sv(<path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11" />),
   cardio: sv(<path d="M3 12h4l2.5-6 4 12 2.5-6H21" />),
   readiness: sv(<><path d="M4.5 16a8 8 0 1 1 15 0" /><path d="M12 16l3.5-5" /><circle cx="12" cy="16" r="1.2" fill="currentColor" /></>),

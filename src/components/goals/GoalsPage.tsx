@@ -9,6 +9,8 @@ export type PhaseKind = "deficit" | "maintenance" | "surplus";
 export interface GoalsView {
   year: number;
   today: string;
+  rangeStart?: string;
+  rangeEnd?: string;
   headline: null | { label: string; start: number; startOn: string; now: number; target: number; unit: string; scanOn: string; trendKg: number; targetKg: number; projection: string; status: GoalStatus };
   phases: { kind: PhaseKind; start: string; end: string; label: string }[];
   milestones: { id: string; title: string; due: string; status: GoalStatus; now?: string; target: string; how: string; detail?: string; pct?: number }[];
@@ -28,13 +30,16 @@ function Status({ s }: { s: GoalStatus }) {
 
 export default function GoalsPage({ v, desktop, onEdit, onTick, onAdd, onOpen }: { v: GoalsView; desktop?: boolean; onEdit?: () => void; onTick?: (id: string, done: boolean) => void; onAdd?: () => void; onOpen?: (id: string) => void }) {
   const next = v.milestones.filter((m) => m.status !== "done" && m.due >= v.today).sort((a, b) => a.due.localeCompare(b.due))[0];
-  const quarters = [1, 2, 3, 4].map((q) => ({ q, items: v.milestones.filter((m) => Math.floor(d(m.due).getMonth() / 3) + 1 === q) }));
+  // Milestones grouped by quarter (with the year once goals span more than one)
+  const qKey = (s: string) => `${d(s).getFullYear()}-Q${Math.floor(d(s).getMonth() / 3) + 1}`;
+  const years = new Set(v.milestones.map((m) => d(m.due).getFullYear()));
+  const quarters = [...new Set(v.milestones.map((m) => qKey(m.due)))].sort().map((k) => ({ k, q: Number(k.slice(-1)), y: Number(k.slice(0, 4)), items: v.milestones.filter((m) => qKey(m.due) === k) }));
   const done = v.milestones.filter((m) => m.status === "done").length;
   const head = (
     <>
       <div className="gl-top">
         <div>
-          <h1>{v.year} goals</h1>
+          <h1>Goals and milestones</h1>
           <p className="muted small">{done} of {v.milestones.length} milestones done{next ? ` · next: ${next.title}, ${short(next.due)}` : ""}</p>
         </div>
         {onAdd ? <button className="btn primary gl-edit" onClick={onAdd}>+ Add goal</button> : <button className="btn ghost gl-edit" onClick={onEdit}>Edit</button>}
@@ -46,9 +51,9 @@ export default function GoalsPage({ v, desktop, onEdit, onTick, onAdd, onOpen }:
   const ms = (
     <section className="panel gl-ms">
       <h2>Milestones</h2>
-      {quarters.map(({ q, items }) => items.length > 0 && (
-        <div key={q} className="gl-q">
-          <div className="gl-qh">Q{q} <span className="muted">· {["Jan–Mar", "Apr–Jun", "Jul–Sep", "Oct–Dec"][q - 1]}</span></div>
+      {quarters.map(({ k, q, y, items }) => (
+        <div key={k} className="gl-q">
+          <div className="gl-qh">Q{q}{years.size > 1 ? ` ${y}` : ""} <span className="muted">· {["Jan–Mar", "Apr–Jun", "Jul–Sep", "Oct–Dec"][q - 1]}{years.size > 1 ? "" : ` ${y}`}</span></div>
           {items.map((m) => (
             <div key={m.id} className={`gl-m ${m.status}${onOpen ? " tap" : ""}`} onClick={onOpen ? () => onOpen(m.id) : undefined} role={onOpen ? "button" : undefined} tabIndex={onOpen ? 0 : undefined}>
               <div className="gl-m-main">
@@ -139,7 +144,7 @@ function Headline({ v }: { v: GoalsView }) {
       </div>
       <span className="gl-bar big"><i style={{ width: `${Math.max(3, pct)}%` }} /></span>
       <p className="small gl-head-sub">
-        Trend weight <b>{h.trendKg} kg</b> of about <b>{h.targetKg} kg</b> at 15% (holding your muscle). <span className="muted">{h.projection}</span>
+        Trend weight <b>{h.trendKg} kg</b> of about <b>{h.targetKg} kg</b> at {h.target}% (holding your muscle). <span className="muted">{h.projection}</span>
       </p>
     </section>
   );
@@ -149,22 +154,25 @@ const Big = ({ label, v, strong }: { label: string; v: string; strong?: boolean 
 );
 
 function Timeline({ v }: { v: GoalsView }) {
-  const start = d(`${v.year}-01-01`).getTime(), end = d(`${v.year}-12-31`).getTime();
-  const pc = (s: string) => `${(((d(s).getTime() - start) / (end - start)) * 100).toFixed(2)}%`;
+  const rs = v.rangeStart ?? `${v.year}-01-01`, re = v.rangeEnd ?? `${v.year}-12-31`;
+  const start = d(rs).getTime(), end = d(re).getTime();
+  const pc = (s: string) => `${Math.min(100, Math.max(0, ((d(s).getTime() - start) / (end - start)) * 100)).toFixed(2)}%`;
   const wpc = (a: string, b: string) => `${Math.max(0.3, ((d(b).getTime() - d(a).getTime()) / (end - start)) * 100).toFixed(2)}%`;
-  const months = Array.from({ length: 12 }, (_, i) => new Date(v.year, i, 1));
+  const months: Date[] = [];
+  for (let m = new Date(d(rs).getFullYear(), d(rs).getMonth(), 1); m <= d(re); m = new Date(m.getFullYear(), m.getMonth() + 1, 1)) months.push(m);
+  const inRange = (s: string) => s >= rs && s <= re;
   return (
-    <section className="panel gl-tl" aria-label="The year: phases and milestones">
+    <section className="panel gl-tl" aria-label="Phases and milestones over time">
       <div className="gl-tl-track">
         {v.phases.map((p, i) => <span key={i} className={`gl-band ${p.kind}`} style={{ left: pc(p.start), width: wpc(p.start, p.end) }} />)}
-        {months.slice(1).map((_, i) => <span key={i} className="gl-tick" style={{ left: `${((i + 1) / 12) * 100}%` }} />)}
-        {v.today >= `${v.year}-01-01` && v.today <= `${v.year}-12-31` && <span className="gl-today" style={{ left: pc(v.today) }} />}
-        {[...v.milestones].sort((a, b) => ORDER[a.status] - ORDER[b.status]).map((m) => <span key={m.id} className={`gl-dot ${m.status}`} style={{ left: pc(m.due) }} title={`${m.title}, ${short(m.due)}`} />)}
+        {months.slice(1).map((m, i) => <span key={i} className="gl-tick" style={{ left: pc(`${m.getFullYear()}-${String(m.getMonth() + 1).padStart(2, "0")}-01`) }} />)}
+        {inRange(v.today) && <span className="gl-today" style={{ left: pc(v.today) }} />}
+        {[...v.milestones].filter((m) => inRange(m.due)).sort((a, b) => ORDER[a.status] - ORDER[b.status]).map((m) => <span key={m.id} className={`gl-dot ${m.status}`} style={{ left: pc(m.due) }} title={`${m.title}, ${short(m.due)}`} />)}
       </div>
-      <div className="gl-months">{months.map((m, i) => <span key={i}>{m.toLocaleDateString("en-IE", { month: "narrow" })}<b>{m.toLocaleDateString("en-IE", { month: "short" }).slice(1, 3)}</b></span>)}</div>
+      <div className="gl-months" style={{ gridTemplateColumns: `repeat(${months.length}, 1fr)` }}>{months.map((m, i) => <span key={i}>{m.toLocaleDateString("en-IE", { month: "narrow" })}<b>{m.toLocaleDateString("en-IE", { month: "short" }).slice(1, 3)}</b>{m.getMonth() === 0 && i > 0 ? <i className="gl-yr">{String(m.getFullYear()).slice(2)}</i> : null}</span>)}</div>
       <div className="gl-legend small muted">
         <span><i className="gl-sw deficit" />Deficit</span><span><i className="gl-sw maintenance" />Maintenance</span>
-        {v.today >= `${v.year}-01-01` ? <span><i className="gl-sw today" />Today, {short(v.today)}</span> : <span>Starts 1 Jan</span>}
+        <span><i className="gl-sw today" />Today, {short(v.today)}</span>
       </div>
     </section>
   );

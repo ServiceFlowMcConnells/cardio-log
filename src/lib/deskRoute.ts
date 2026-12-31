@@ -62,7 +62,7 @@ export function titleFor(path: string): string {
   const name: Record<string, string> = {
     "": "Dashboard", food: "Food", progress: "Progress", history: "History", programs: "Programs & templates",
     exercises: "Exercises", workouts: "Workout", plan: "Plan my week", settings: "Settings", block: "Training block",
-    phase: "Phase & goal", macro: "Macro calculator", weight: "Weight", nutrition: "Nutrition trends", photos: "Progress photos", goals: "Goals",
+    phase: "Phase & goal", macro: "Macro calculator", weight: "Weight", nutrition: "Nutrition trends", photos: "Progress photos", goals: "Goals and milestones",
   };
   const sub = a === "progress" && b ? ` · ${b[0].toUpperCase()}${b.slice(1)}` : "";
   return `${name[a] ?? "Dashboard"}${sub} · RLNTLS`;

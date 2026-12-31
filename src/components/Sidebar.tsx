@@ -21,7 +21,7 @@ const ICON: Record<DeskNav, JSX.Element> = {
 
 export const NAV_LABEL: Record<DeskNav, string> = {
   week: "Dashboard", food: "Food", plan: "Plan my week", train: "Programs & templates", exercises: "Exercises", history: "History", progress: "Progress", settings: "Settings",
-  block: "Training block", phase: "Phase & goal", macro: "Macro calculator", weight: "Weight", goals: "Goals",
+  block: "Training block", phase: "Phase & goal", macro: "Macro calculator", weight: "Weight", goals: "Goals and milestones",
 };
 
 const GROUPS: { title: string | null; items: DeskNav[] }[] = [
